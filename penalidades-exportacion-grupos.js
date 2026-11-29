@@ -1,5 +1,5 @@
 /*
- * PENALIDADES · EXPORTACION MASIVA POR AGRUPACION v2
+ * PENALIDADES · EXPORTACION MASIVA POR AGRUPACION v3
  * Complemento de SOLO LECTURA. No crea tablas, no escribe en Supabase.
  * Obtiene liquidaciones/grupos desde penalidades_obtener_resumen y
  * detalle completo (paginado) desde penalidades_obtener_items.
@@ -7,7 +7,7 @@
  */
 (function (root) {
   'use strict';
-  const IDS={box:'penalidadesGrupoExcelBox', group:'penalidadesGrupoExcelGrupo', period:'penalidadesGrupoExcelPeriodo', button:'penalidadesGrupoExcelBoton', status:'penalidadesGrupoExcelEstado',info:'penalidadesGrupoExcelInfo'};
+  const IDS={box:'penalidadesGrupoExcelBox', group:'penalidadesGrupoExcelGrupo', period:'penalidadesGrupoExcelPeriodo', button:'penalidadesGrupoExcelBoton', status:'penalidadesGrupoExcelEstado',info:'penalidadesGrupoExcelInfo',pdv:'penalidadesGrupoZipPDV',marked:'penalidadesMarcadasZipPDV',all:'penalidadesMarcarGrupos',none:'penalidadesQuitarGrupos',refresh:'penalidadesGrupoExcelActualizar'};
   const PAGE_SIZE=500;
   const CURRENCY='"S/" #,##0.00;[Red]("S/" #,##0.00)';
   const clean=v=>String(v==null?'':v).replace(/\s+/g,' ').trim();
@@ -80,7 +80,7 @@
     const summaryTotalIndex=summary.length;
     summary.push(['TOTAL GENERAL','','','',acc.rowCount,'—',moneyNum(acc.initCents),moneyNum(acc.finalCents)]);
     const control=[['CONTROL DE EXPORTACIÓN','VALOR'],['Agrupación',groupName],['Periodo',period||'Todos los periodos'],['Liquidaciones exportadas',acc.records.length],['Filas de penalidad',acc.rowCount],['Penalidad inicial (S/)',moneyNum(acc.initCents)],['Penalidad final (S/)',moneyNum(acc.finalCents)],['Origen','Supabase · estado confirmado al descargar'],['Criterio','Todas las penalidades de las liquidaciones del grupo/periodo, sin aplicar filtros del detalle individual'],['Notas','Una misma guía puede tener más de una penalidad. No se deduplican penalidades por guía.'],['Totales','Suma de importes mostrados a 2 decimales por penalidad/motivo de cada liquidación.']];
-    return [{name:'RESUMEN_TABULAR',values:consolidated,totalIndex:consolidatedTotalIndex,currency:[2,3],widths:[48,62,30,27]},{name:'POR_LIQUIDACION',values:detail,totalIndex:detailTotalIndex,currency:[5,6],widths:[25,16,18,45,55,25,25,12]},{name:'RESUMEN_PDV',values:summary,totalIndex:summaryTotalIndex,currency:[6,7],widths:[25,16,18,20,20,17,27,27]},{name:'CONTROL',values:control,totalIndex:-1,currency:[5,6],widths:[48,98]}];
+    return [{name:'RESUMEN_TABULAR',values:consolidated,totalIndex:consolidatedTotalIndex,currency:[2,3],widths:[48,62,30,27]},{name:'POR_LIQUIDACION',values:detail,totalIndex:detailTotalIndex,currency:[5,6],widths:[25,16,18,45,55,25,25,12]},{name:'RESUMEN_PDV',values:summary,totalIndex:summaryTotalIndex,currency:[6,7],widths:[25,16,18,20,20,17,27,27]},{name:'CONTROL',values:control,totalIndex:-1,currency:[],widths:[48,98]}];
   }
   function style(cell,r,c,sheet){
     if(!cell)return;
@@ -157,61 +157,140 @@
     const el=doc.getElementById(IDS.status);
     if(el){el.textContent=textValue;el.style.color=isError?'#a42820':'#35617d';}
   }
-  async function renderGroups(doc){
-    const selector=doc.getElementById(IDS.group),periods=doc.getElementById(IDS.period),info=doc.getElementById(IDS.info);
-    if(!selector||!periods)return;
-    const client=await getClient(),state=await loadState(client);
-    const previous=selector.value,oldPeriod=periods.value;
-    const groups=[...state.groups].filter(g=>getGroupId(g)&&getGroupName(g)).sort((a,b)=>getGroupName(a).localeCompare(getGroupName(b),'es'));
-    selector.replaceChildren(new Option('Seleccionar agrupación',''),...groups.map(g=>new Option(getGroupName(g),getGroupId(g))));
-    if(state.records.some(r=>!getRecordGroupId(r)))selector.add(new Option('Sin grupo','__SIN_GRUPO__'));
-    if(previous&&[...selector.options].some(o=>o.value===previous))selector.value=previous;
-    const selected=selector.value;
-    const subset=selected?selectRecords(state,selected):[];
-    const availablePeriods=[...new Set(subset.map(getRecordPeriod).filter(Boolean))].sort().reverse();
-    periods.replaceChildren(new Option('Todos los periodos',''),...availablePeriods.map(p=>new Option(p,p)));
-    if(availablePeriods.includes(oldPeriod))periods.value=oldPeriod;
-    info.textContent=selected?`${subset.filter(r=>!periods.value||getRecordPeriod(r)===periods.value).length} liquidación(es) en el alcance seleccionado`:`${groups.length} agrupaciones disponibles`;
-    doc.getElementById(IDS.button).disabled=!selected;
-    return {state,client};
+  // Las descargas son de solo lectura y usan exclusivamente registros guardados.
+  const ui={state:null,busy:false,loaded:false};
+  const isSimulation=r=>r?.isSimulation===true||r?.is_simulation===true||r?.isSimulation===1||r?.isSimulation==='true'||r?.isSimulation==='1';
+  function groupKey(state,record){const id=getRecordGroupId(record);return state.groups.some(g=>getGroupId(g)===id)?id:'__SIN_GRUPO__';}
+  function groupLabel(state,id){return id==='__SIN_GRUPO__'?'Sin grupo':getGroupName(state.groups.find(g=>getGroupId(g)===id))||'Sin grupo';}
+  function selectedGroups(doc){return [...doc.getElementById(IDS.group).querySelectorAll('input:checked')].map(el=>el.value);}
+  function markedSelection(){const selection=root.penalidadesSeleccionExportacion?.();return selection?.ready&&Array.isArray(selection.ids)?selection.ids.map(clean).filter(Boolean):[];}
+  function selectMarked(state,ids){
+    const unique=[...new Set(ids)],byId=new Map();
+    for(const record of state.records){const id=getRecordId(record);if(!id||byId.has(id))throw Error('El resumen contiene identificadores ausentes o duplicados.');byId.set(id,record);}
+    if(unique.some(id=>!byId.has(id)))throw Error('Hay liquidaciones seleccionadas que aún no están guardadas o ya no existen en Supabase. Guarda o actualiza y vuelve a seleccionar.');
+    return unique.map(id=>byId.get(id));
   }
-  async function exportFromUI(doc){
-    const groupId=doc.getElementById(IDS.group)?.value,period=doc.getElementById(IDS.period)?.value||'';
-    if(!groupId)throw new Error('Selecciona una agrupación.');
-    const button=doc.getElementById(IDS.button);button.disabled=true;
-    const oldText=button.textContent;button.textContent='Leyendo liquidaciones…';
+  function planJobs(state,records,kind){
+    const jobs=new Map(),seen=new Set();
+    for(const r of records){
+      const id=getRecordId(r);if(!id||seen.has(id))throw Error('La selección contiene liquidaciones sin ID o duplicadas.');seen.add(id);
+      const gid=groupKey(state,r),label=kind==='group'?groupLabel(state,gid):getRecordPdv(r),sim=isSimulation(r);
+      if(!label)throw Error('Hay una liquidación sin código PDV.');
+      const key=JSON.stringify([kind==='group'?gid:label,sim]);
+      if(!jobs.has(key))jobs.set(key,{label,simulation:sim,records:[]});
+      jobs.get(key).records.push(r);
+    }
+    return [...jobs.values()].sort((a,b)=>a.label.localeCompare(b.label,'es')||Number(a.simulation)-Number(b.simulation));
+  }
+  function refreshControls(doc,resetPeriods=false){
+    const ids=selectedGroups(doc),periods=doc.getElementById(IDS.period),info=doc.getElementById(IDS.info),marked=markedSelection();
+    const subset=ui.state?ui.state.records.filter(r=>ids.includes(groupKey(ui.state,r))):[];
+    if(resetPeriods){const previous=periods.value;const options=[...new Set(subset.map(getRecordPeriod).filter(Boolean))].sort().reverse();periods.replaceChildren(new Option('Todos los periodos',''),...options.map(p=>new Option(p,p)));if(options.includes(previous))periods.value=previous;}
+    const n=subset.filter(r=>!periods.value||getRecordPeriod(r)===periods.value).length;
+    info.textContent=`${ids.length} agrupación(es) · ${n} liquidación(es) en el periodo elegido · ${marked.length} liquidación(es) marcadas en la tabla (incluye marcas de otros filtros).`;
+    doc.getElementById(IDS.button).disabled=ui.busy||!n;
+    doc.getElementById(IDS.pdv).disabled=ui.busy||!n;
+    doc.getElementById(IDS.marked).disabled=ui.busy||!marked.length;
+    doc.getElementById(IDS.button).textContent=ids.length>1?'Descargar ZIP por grupos':'Descargar Excel del grupo';
+    for(const id of [IDS.all,IDS.none,IDS.period,IDS.refresh])doc.getElementById(id).disabled=ui.busy;
+    doc.getElementById(IDS.group).disabled=ui.busy;
+  }
+  async function renderGroups(doc){
+    if(ui.busy)return;
+    ui.busy=true;refreshControls(doc);
     try{
-      message(doc,'Consultando los datos guardados en Supabase…');
-      const client=await getClient();
-      const {acc,groupName,recordCount}=await collectGroup(client,groupId,period,textValue=>message(doc,textValue));
-      if(!acc.rowCount)throw new Error('Las liquidaciones seleccionadas no contienen penalidades para exportar.');
-      const XLSX=root.__penalidadesExcelResumenStyleWriter||root.XLSX;
-      const wb=createWorkbook(XLSX,acc,groupName,period);
-      const fname=`PENALIDADES_GRUPO_${filename(groupName)}_${period||'TODOS_LOS_PERIODOS'}.xlsx`;
-      XLSX.writeFile(wb,fname,{bookType:'xlsx',compression:true});
-      message(doc,`Excel generado: ${recordCount} liquidaciones · ${acc.rowCount.toLocaleString('es-PE')} penalidades · Inicial S/ ${fmt(moneyNum(acc.initCents))} · Final S/ ${fmt(moneyNum(acc.finalCents))}.`);
-      return {acc,wb,fname};
-    }finally{button.textContent=oldText;button.disabled=false;}
+      const previous=new Set(selectedGroups(doc)),client=await getClient(),state=await loadState(client);
+      const groups=state.groups.filter(g=>getGroupId(g)&&getGroupName(g)).sort((a,b)=>getGroupName(a).localeCompare(getGroupName(b),'es'));
+      const entries=groups.map(g=>[getGroupId(g),getGroupName(g)]);
+      if(state.records.some(r=>groupKey(state,r)==='__SIN_GRUPO__'))entries.push(['__SIN_GRUPO__','Sin grupo']);
+      const field=doc.getElementById(IDS.group);field.replaceChildren();
+      for(const [id,name] of entries){const label=doc.createElement('label'),check=doc.createElement('input');check.type='checkbox';check.value=id;check.checked=previous.has(id);label.append(check,doc.createTextNode(' '+name));label.style.cssText='display:flex;align-items:center;gap:5px;font-size:12px;padding:3px 2px;cursor:pointer';field.append(label);}
+      if(!entries.length)field.textContent='No hay agrupaciones guardadas.';
+      ui.state=state;ui.loaded=true;
+    }finally{ui.busy=false;refreshControls(doc,true);}
+  }
+  async function collectRecords(client,state,job,update){
+    const acc=createAccumulator();
+    for(let i=0;i<job.records.length;i++){
+      const record=job.records[i];update?.(`Liquidación ${i+1}/${job.records.length} · ${getRecordPdv(record)} · ${getRecordPeriod(record)}`);
+      await fetchAndAggregate(client,acc,record,groupLabel(state,groupKey(state,record)),update);
+    }
+    if(acc.records.length!==job.records.length)throw Error('No se completó la lectura de las liquidaciones.');
+    return acc;
+  }
+  async function createStyledBuffer(ExcelJS,acc,label,period,simulation,mode='group'){
+    if(!ExcelJS?.Workbook)throw Error('No se cargó ExcelJS. Revisa la conexión y recarga Penalidades.');
+    const wb=new ExcelJS.Workbook();wb.creator='Penalidades';
+    for(const tab of workbookData(acc,label,period)){
+      if(tab.name==='CONTROL'){tab.values[1][0]=mode==='group'?'Agrupación':'PDV';tab.values[2][1]=[...new Set(acc.recordSummaries.map(r=>r.period))].sort().join(', ')||period||'Sin periodo';tab.values[8][1]='Todas las penalidades guardadas de las liquidaciones incluidas, sin aplicar filtros del detalle individual';}
+      const ws=wb.addWorksheet(tab.name,{views:[{state:'frozen',ySplit:1}]});
+      ws.columns=tab.widths.map(width=>({width}));
+      for(let r=0;r<tab.values.length;r++){
+        const row=ws.addRow(tab.values[r]);const header=r===0,total=r===tab.totalIndex;
+        row.height=header?34:total?26:21;
+        for(let c=0;c<tab.values[0].length;c++){
+          const cell=row.getCell(c+1),money=!header&&(tab.currency.includes(c)||(tab.name==='CONTROL'&&c===1&&[5,6].includes(r)));
+          cell.font={name:'Aptos',size:10,bold:header||total,color:{argb:header?'FFFFFFFF':'FF243A50'}};
+          cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:header?'FF235986':total?'FFDCE8F3':r%2?'FFFFFFFF':'FFF5F8FB'}};
+          const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};
+          cell.alignment={vertical:'middle',horizontal:money||typeof cell.value==='number'?'right':'left',wrapText:header||tab.name==='CONTROL'};
+          if(money&&typeof cell.value==='number')cell.numFmt=CURRENCY;
+        }
+      }
+      if(tab.name!=='CONTROL'&&tab.values.length>2)ws.autoFilter={from:{row:1,column:1},to:{row:tab.totalIndex,column:tab.values[0].length}};
+      if(tab.name==='CONTROL'){const row=ws.addRow(['Tipo de liquidación',simulation?'SIMULACIÓN · no afecta registros reales':'REAL']);for(let i=1;i<=2;i++){const cell=row.getCell(i);cell.font={name:'Aptos',bold:true,size:10};const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};}ws.getRow(9).height=34;ws.getRow(10).height=34;ws.getRow(11).height=34;}
+    }
+    return wb.xlsx.writeBuffer();
+  }
+  function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+  async function exportFromUI(doc,mode){
+    if(ui.busy)return;
+    const groupIds=selectedGroups(doc),period=doc.getElementById(IDS.period).value,marked=markedSelection();
+    ui.busy=true;refreshControls(doc);
+    try{
+      if(!root.ExcelJS?.Workbook||!root.JSZip)throw Error('No se cargaron las bibliotecas ExcelJS y JSZip. Recarga la página.');
+      message(doc,'Consultando las liquidaciones guardadas en Supabase…');
+      const client=await getClient(),state=await loadState(client);
+      let records,empty=[];
+      if(mode==='marked')records=selectMarked(state,marked);
+      else{
+        if(!groupIds.length)throw Error('Marca al menos una agrupación.');
+        records=[];for(const id of groupIds){const subset=selectRecords(state,id,period);if(!subset.length)empty.push(groupLabel(state,id));records.push(...subset);}
+      }
+      if(!records.length)throw Error('No hay liquidaciones en el alcance seleccionado.');
+      const jobs=planJobs(state,records,mode==='group'?'group':'pdv');
+      if(jobs.length>250)throw Error('Selecciona hasta 250 archivos por descarga para evitar que el navegador se quede sin memoria.');
+      const zipped=mode!=='group'||groupIds.length>1||jobs.length>1,zip=zipped?new root.JSZip():null,used=new Set();
+      const scope=mode==='marked'?'SELECCION':period||'TODOS_LOS_PERIODOS';
+      let single=null,total=0;
+      for(let i=0;i<jobs.length;i++){
+        const job=jobs[i],prefix=job.simulation?'SIMULACION_':'',base=`${prefix}PENALIDADES_${mode==='group'?'GRUPO':'PDV'}_${filename(job.label)}_${scope}`;
+        let name=base+'.xlsx',n=2;while(used.has(name)){name=base+'_'+n+++'.xlsx';}used.add(name);
+        const acc=await collectRecords(client,state,job,t=>message(doc,`Archivo ${i+1}/${jobs.length} · ${job.label} · ${t}`));
+        const buffer=await createStyledBuffer(root.ExcelJS,acc,job.label,mode==='marked'?'':period,job.simulation,mode);total+=acc.rowCount;
+        if(zip)zip.file((job.simulation?'SIMULACIONES/':'')+name,buffer);else single={buffer,name};
+      }
+      if(zip){message(doc,'Comprimiendo archivos…');const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:4}});saveBlob(blob,`PENALIDADES_${mode==='group'?'GRUPOS':mode==='marked'?'PDV_SELECCIONADOS':'PDV_DE_GRUPOS'}_${scope}.zip`);}
+      else saveBlob(new Blob([single.buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),single.name);
+      message(doc,`${zip?'ZIP':'Excel'} generado: ${jobs.length} archivo(s) · ${records.length} liquidación(es) · ${total.toLocaleString('es-PE')} penalidades.${empty.length?' Sin liquidaciones en el periodo: '+empty.join(', ')+'.':''}`);
+    }finally{ui.busy=false;refreshControls(doc);}
   }
   function mount(doc){
     if(doc.getElementById(IDS.box))return true;
-    const panel=doc.querySelector('#recordsTable')?.closest('section.panel');
-    const anchor=panel?.querySelector('.group-management');
-    if(!panel||!anchor)return false;
+    const panel=doc.querySelector('#recordsTable')?.closest('section.panel'),anchor=panel?.querySelector('.group-management');if(!panel||!anchor)return false;
     const box=doc.createElement('div');box.id=IDS.box;
-    box.style.cssText='padding:12px 14px;margin:10px 0 14px;border:1px solid #ccd8e4;border-radius:9px;background:#f7fafd;display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end';
-    box.innerHTML=`<div style="flex:1 1 210px;max-width:290px"><label for="${IDS.group}" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">Excel masivo por agrupación</label><select id="${IDS.group}" style="width:100%;min-height:36px"><option value="">Cargar agrupaciones…</option></select></div>
-      <div style="flex:1 1 190px;max-width:250px"><label for="${IDS.period}" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">Periodo</label><select id="${IDS.period}" style="width:100%;min-height:36px"><option value="">Todos los periodos</option></select></div>
-      <button class="btn soft" type="button" id="penalidadesGrupoExcelActualizar" title="Recargar agrupaciones y liquidaciones desde Supabase">Actualizar grupos</button>
-      <button class="btn primary" type="button" id="${IDS.button}" disabled>Descargar Excel del grupo</button>
-      <div style="width:100%;font-size:12px;color:#47627e"><span id="${IDS.info}">Se incluyen todas las liquidaciones del grupo, no solo la liquidación abierta.</span><div id="${IDS.status}" role="status" aria-live="polite" style="margin-top:3px"></div></div>`;
+    box.style.cssText='padding:12px 14px;margin:10px 0 14px;border:1px solid #ccd8e4;border-radius:9px;background:#f7fafd;display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-start';
+    box.innerHTML=`<div style="flex:1 1 240px;max-width:310px"><div style="font-size:12px;font-weight:700;margin-bottom:5px">Excel masivo por agrupación</div><div style="display:flex;gap:6px;margin-bottom:5px"><button class="btn soft" type="button" id="${IDS.all}">Marcar todas</button><button class="btn" type="button" id="${IDS.none}">Quitar marcas</button></div><fieldset id="${IDS.group}" aria-label="Seleccionar agrupaciones" style="margin:0;max-height:160px;overflow:auto;background:white;border:1px solid #ccd8e4;border-radius:6px;padding:5px 8px;min-width:0">Cargando agrupaciones…</fieldset></div>
+      <div style="flex:1 1 170px;max-width:220px"><label for="${IDS.period}" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">Periodo de agrupaciones</label><select id="${IDS.period}" style="width:100%;min-height:36px"><option value="">Todos los periodos</option></select></div>
+      <div style="flex:2 1 360px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:16px"><button class="btn soft" type="button" id="${IDS.refresh}">Actualizar grupos</button><button class="btn primary" type="button" id="${IDS.button}" disabled>Descargar Excel del grupo</button><button class="btn primary" type="button" id="${IDS.pdv}" disabled>ZIP por PDV de grupos</button><button class="btn primary" type="button" id="${IDS.marked}" disabled>ZIP por PDV seleccionados</button></div>
+      <div style="width:100%;font-size:12px;color:#47627e"><span id="${IDS.info}"></span><div style="margin-top:3px">ZIP por PDV seleccionados: usa las casillas de Registros guardados, incluso de otros filtros. El periodo de agrupaciones solo afecta a los dos botones de grupos. Se exportan las penalidades completas guardadas; las simulaciones van separadas.</div><div id="${IDS.status}" role="status" aria-live="polite" style="margin-top:3px"></div></div>`;
     anchor.insertAdjacentElement('afterend',box);
-    const b=doc.getElementById(IDS.button), group=doc.getElementById(IDS.group), periods=doc.getElementById(IDS.period);
-    group.addEventListener('change',()=>renderGroups(doc).catch(e=>message(doc,e.message||String(e),true)));
-    periods.addEventListener('change',()=>{renderGroups(doc).catch(e=>message(doc,e.message||String(e),true));});
-    doc.getElementById('penalidadesGrupoExcelActualizar').addEventListener('click',()=>renderGroups(doc).then(()=>message(doc,'Agrupaciones actualizadas.')).catch(e=>message(doc,e.message||String(e),true)));
-    b.addEventListener('click',()=>exportFromUI(doc).catch(e=>message(doc,'No se descargó un Excel parcial: '+(e.message||String(e)),true)));
-    // Evita solicitar acceso a Supabase antes de que Penalidades termine de inicializar su sesión.
+    const group=doc.getElementById(IDS.group),periods=doc.getElementById(IDS.period);
+    group.addEventListener('change',()=>refreshControls(doc,true));periods.addEventListener('change',()=>refreshControls(doc));
+    for(const [id,checked] of [[IDS.all,true],[IDS.none,false]])doc.getElementById(id).onclick=()=>{group.querySelectorAll('input').forEach(x=>x.checked=checked);refreshControls(doc,true);};
+    doc.addEventListener('penalidades:seleccion-registros',()=>refreshControls(doc));
+    doc.getElementById(IDS.refresh).onclick=()=>renderGroups(doc).then(()=>message(doc,'Agrupaciones actualizadas.')).catch(e=>message(doc,e.message,true));
+    for(const [id,mode] of [[IDS.button,'group'],[IDS.pdv,'pdv'],[IDS.marked,'marked']])doc.getElementById(id).onclick=()=>exportFromUI(doc,mode).catch(e=>message(doc,'No se descargó un archivo parcial: '+(e.message||String(e)),true));
     setTimeout(()=>renderGroups(doc).catch(e=>message(doc,e.message||String(e),true)),500);
     return true;
   }
@@ -220,7 +299,7 @@
     const observer=new MutationObserver(()=>{if(mount(doc))observer.disconnect()});
     observer.observe(doc.documentElement,{childList:true,subtree:true});
   }
-  const api={selectRecords,createAccumulator,addRecord,workbookData,createWorkbook,collectGroup,install,roundCents};
+  const api={selectRecords,createAccumulator,addRecord,workbookData,createWorkbook,collectGroup,install,roundCents,planJobs,selectMarked,createStyledBuffer,collectRecords};
   root.PenalidadesExcelAgrupaciones=api;
   if(typeof module==='object'&&module?.exports)module.exports=api;
   if(typeof document!=='undefined'){

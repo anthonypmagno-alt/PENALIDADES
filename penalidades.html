@@ -951,9 +951,12 @@
     function filteredRecords(){return state.records.filter(record=>pickerMatches('summaryPeriod',record.period)&&pickerMatches('summaryPdv',record.pdv)&&pickerMatches('summaryGroup',recordGroupId(record))&&pickerMatches('summaryStatus',liquidationStatusValue(record.status))&&(!onlyNonExempt||recordTotals(record).count>0));}
     function updateOnlyNonExemptButton(){const button=$('onlyNonExemptBtn');button.setAttribute('aria-pressed',String(onlyNonExempt));button.textContent=onlyNonExempt?'Ver todas':'Solo no exoneradas';button.title=onlyNonExempt?'Mostrar también las penalidades exoneradas en todas las tablas':'Oculta en todas las tablas las penalidades con exoneración mayor a 0%';}
     function toggleOnlyNonExempt(){onlyNonExempt=!onlyNonExempt;selectedIds.clear();selectedRecordIds.clear();updateOnlyNonExemptButton();renderSummary();if(currentRecord()&&Array.isArray(currentRecord().items)){renderMetricsAndBreakdown();renderDetailRows();}notify(onlyNonExempt?'Mostrando solo penalidades con 0% de exoneración en todas las tablas.':'Mostrando todas las penalidades.');}
+    // Solo expone los identificadores marcados; la exportación consulta los datos autorizados en Supabase.
+    window.penalidadesSeleccionExportacion = () => ({ready:appReady, ids:[...selectedRecordIds]});
     function updateRecordGroupSelectionControls(visibleRecords){
       const count=selectedRecordIds.size;$('recordSelectionCount').textContent=`${fmtCount(count)} ${count===1?'liquidación seleccionada':'liquidaciones seleccionadas'}`;$('assignGroupBtn').disabled=!appReady||count===0;$('clearRecordSelectionBtn').disabled=!appReady||count===0;
       const allSelected=visibleRecords.length>0&&visibleRecords.every(record=>selectedRecordIds.has(record.id));$('selectAllVisibleRecords').checked=allSelected;$('selectAllVisibleRecords').indeterminate=!allSelected&&visibleRecords.some(record=>selectedRecordIds.has(record.id));
+      document.dispatchEvent(new Event('penalidades:seleccion-registros'));
     }
     function slaRateMapValue(map,period,pdv,key){const value=map?.[period]?.[slaPdvKey(pdv)]?.[key];return value==null||txt(value)===''?null:slaRateAmountValue(value);}
     function sameSlaRate(a,b){return a===b||(a!==null&&b!==null&&Math.abs(a-b)<0.0000000005);}
@@ -1739,6 +1742,8 @@
  <script defer src="./facturacion-i18n.js?v=24"></script>
 <script defer src="./facturacion-accesos-penalidades.js?v=24"></script>
   <script src="./penalidades-resumen-excel.js?v=TABULAR-20261113"></script>
-  <script src="./penalidades-exportacion-grupos.js?v=GRUPOS-20261113-V2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="./penalidades-exportacion-grupos.js?v=GRUPOS-20261128-V3"></script>
 </body>
 </html>

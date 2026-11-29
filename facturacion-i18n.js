@@ -3,6 +3,14 @@
 (function(root){'use strict';
  const KEY='facturacion_pdv_idioma';
  const translations={
+  'Tarifas, tiempos y liquidaciones · V3.2 · exportaciones con formato':['Rates, delivery times and settlements · V3.2 · formatted exports','费率、时效与结算 · V3.2 · 格式化导出'],
+  '⬇ ZIP · PDV filtrados':['⬇ ZIP · filtered PDVs','⬇ ZIP · 筛选后的PDV'],
+  'Alcance de agrupaciones':['Group export scope','分组导出范围'],
+  'Agrupaciones del filtro actual':['Groups in current filter','当前筛选的分组'],
+  'Todas las agrupaciones del periodo':['All groups in the period','本期所有分组'],
+  '⬇ Excel por agrupación':['⬇ Excel per group','⬇ 按分组导出Excel'],
+  'Un Excel por agrupación; si hay varias, se descargan en un ZIP. El periodo completo incluye un archivo separado para PDV sin agrupación, si existen.':['One Excel per group; multiple groups are downloaded in a ZIP. The full period includes a separate file for ungrouped PDVs, if any.','每组一个Excel；多组打包为ZIP。完整账期含未分组PDV的独立文件（如有）。'],
+
   'Idioma':['Language','语言'],  'Tarifas, tiempos y liquidaciones · V3.0 · agrupaciones de PDV y tarifario masivo':['Rates, delivery times and settlements · V3.0 · PDV groups and bulk tariffs','费率、时效与结算 · V3.0 · PDV分组与批量费率'],
   'Facturación PDV V3.0 · Supabase Auth y RLS · Borradores y cierres en Supabase; copia local en IndexedDB.':['PDV billing V3.0 · Supabase Auth/RLS · Cloud drafts and settlements; local IndexedDB copy.','PDV结算 V3.0 · Supabase Auth/RLS · 云端草稿与结算，本地IndexedDB副本。'],
   'Filtrar agrupación':['Filter by group','按分组筛选'],

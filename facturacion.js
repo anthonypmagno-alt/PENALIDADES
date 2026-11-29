@@ -362,14 +362,14 @@ function updateSummarySelectionUI(){
  }
 }
 // Agrupación a partir de las mismas filas del resumen filtrado. No sumamos promedio de promedios.
-function summarizeByPDV(summary,overrideSim){
+function summarizeByPDV(summary,overrideSim,getApproval=approvalFor){
  const groups=new Map();
  for(const g of summary){
   let x=groups.get(g.pdv);
   if(!x){x={pdv:g.pdv,districts:new Set(),guias:0,hours:0,ok:0,pending:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0};groups.set(g.pdv,x);}
   x.districts.add([g.dept,g.prov,g.dist].join('|'));
   x.guias+=Number(g.count)||0;x.hours+=Number(g.timeSum??(g.promedio*g.count))||0;
-  x.ok+=(approvalFor(g)||g.revisionOk===true)?1:0;
+  x.ok+=(getApproval(g)||g.revisionOk===true)?1:0;
   x.pending+=Number(g.excluded)||0;
   x.bruto=M.money(x.bruto+(Number(g.gross)||0));x.descuentos=M.money(x.descuentos+(Number(g.discount)||0));x.neto=M.money(x.neto+(Number(g.net)||0));
   const sim=overrideSim?overrideSim.get(g.key):g;
@@ -379,9 +379,9 @@ function summarizeByPDV(summary,overrideSim){
 }
 // Agrupaciones globales: cada PDV pertenece como máximo a un grupo (constraint SQL).
 function groupNameForPDV(pdv){const id=pdvGroupMembership.get(pdv);return pdvGroups.find(g=>g.id===id)?.nombre||'SIN GRUPO';}
-function groupedPDVRows(list){
+function groupedPDVRows(list,membership=pdvGroupMembership,groups=pdvGroups){
  const map=new Map();
- for(const row of list){const id=pdvGroupMembership.get(row.pdv)||'__SIN_GRUPO__',grupo=pdvGroups.find(x=>x.id===id),key=grupo?.id||'__SIN_GRUPO__';
+ for(const row of list){const id=membership.get(row.pdv)||'__SIN_GRUPO__',grupo=groups.find(x=>x.id===id),key=grupo?.id||'__SIN_GRUPO__';
   if(!map.has(key))map.set(key,{id:key,name:grupo?.nombre||'Sin agrupación',rows:[]});map.get(key).rows.push(row);}
  return [...map.values()].sort((a,b)=>a.id==='__SIN_GRUPO__'?1:b.id==='__SIN_GRUPO__'?-1:a.name.localeCompare(b.name,'es'));
 }
@@ -752,23 +752,24 @@ async function saveTariffImport(){
   status.classList.add('is-error');notify('No se pudo confirmar la importación: '+e.message,true);
  }finally{tariffImportSaving=false;b.disabled=false;cancel.disabled=false;$('tariffImportX').disabled=false;}
 }
-function downloadTariffIssues(){
+async function downloadTariffIssues(){
  const report=tariffImportDraft?.report;if(!report)return;
  const sheet=[['TIPO','FILA','PDV','DEPARTAMENTO','PROVINCIA','DISTRITO','DETALLE']];
  for(const x of report.conflicts)sheet.push(['CONFLICTO',x.options.map(o=>o.row).join(','),x.pdv,x.dept,x.prov,x.dist,x.options.map(o=>`Fila ${o.row}: S/ ${o.rate}`).join('; ')]);
  for(const x of report.invalid)sheet.push(['INVALIDO',x.row,x.pdv||'',x.dept||'',x.prov||'',x.dist||'',String(x.value??'')]);
  for(const x of report.standardConflicts)sheet.push(['ESTANDAR CONFLICTO',x.first+'/'+x.second,x.pdv,'','','','No se importó la tarifa estándar']);
  for(const x of report.duplicates)sheet.push(['DUPLICADO IGUAL',x.row,x.pdv,'','','',x.key+' · S/ '+x.rate]);
- const book=XLSX.utils.book_new(),sh=XLSX.utils.aoa_to_sheet(sheet);sh['!cols']=[{wch:25},{wch:13},{wch:15},{wch:19},{wch:22},{wch:28},{wch:64}];XLSX.utils.book_append_sheet(book,sh,'INCIDENCIAS');XLSX.writeFile(book,`INCIDENCIAS_TARIFARIO_${tariffImportDraft.period}.xlsx`,{compression:true});
+ try{const book=newStyledWorkbook();addStyledSheet(book,'INCIDENCIAS',sheet,[25,13,15,19,22,28,64]);await downloadStyledWorkbook(book,`INCIDENCIAS_TARIFARIO_${tariffImportDraft.period}`);}catch(e){notify('Error exportando incidencias: '+e.message,true);}
 }
-function downloadTariffsBulk(){
+async function downloadTariffsBulk(){
  if(!Cloud.admin())return notify('Solo administradores pueden exportar el tarifario completo.',true);
  try{
   if(!window.XLSX||!window.FacturacionTarifasMasivas)throw Error('Lector Excel no disponible.');
   const scope=$('tariffExportScope').value,all=Object.entries(config.tariffs||{}),chosen=scope==='FILTER'&&selectedPDVs.size?all.filter(([p])=>selectedPDVs.has(p)):all;
   if(!chosen.length)return notify('No hay tarifas configuradas para los PDV elegidos.',true);
   const {book,rows:exportRows,pdvs}=window.FacturacionTarifasMasivas.workbookExport(XLSX,selectedPeriod(),Object.fromEntries(chosen),rows);
-  XLSX.writeFile(book,`TARIFARIO_PDV_${selectedPeriod()}_${scope==='FILTER'&&selectedPDVs.size?'FILTRO':'TODOS'}.xlsx`,{compression:true});
+  const styled=newStyledWorkbook();for(const name of book.SheetNames){const sh=book.Sheets[name];addStyledSheet(styled,name,XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null}),sh['!cols']?.map(c=>c.wch));}
+  await downloadStyledWorkbook(styled,`TARIFARIO_PDV_${selectedPeriod()}_${scope==='FILTER'&&selectedPDVs.size?'FILTRO':'TODOS'}`);
   $('tariffBulkStatus').textContent=`Descargado: ${pdvs} PDV · ${fnum(exportRows,0)} tarifas zonales · hojas R4 y ESTANDAR_PDV.`;
  }catch(e){$('tariffBulkStatus').textContent='Error al descargar: '+e.message;notify(e.message,true);}
 }
@@ -835,10 +836,88 @@ async function importFile(file){if(!Cloud.admin())return notify('Solo un adminis
   // La carga local queda hecha aun si falla la nube. Estado visible y reintento manual.
   await saveCloudDraft({automatic:true});
  }catch(e){setStatus('Error de carga: '+e.message);notify('No se pudo cargar: '+e.message,true);console.error(e);}finally{importing=false;$('fileInput').value='';renderCloseStatus();}}
-function exportData(summary,details,name,settings,stats){
- const newBase=M.num($('simHours').value);if(newBase==null||newBase<=0)throw Error('Ingresa un umbral de simulación válido y mayor que cero antes de exportar.');
- if(!window.XLSX)throw Error('No se cargó el exportador XLSX. Verifica la conexión a internet.');
- const clean=arr=>arr.map(row=>row.map(csvSafe));
+/* Exportaciones con formato real ExcelJS, sin alterar los cálculos. */
+function newStyledWorkbook(){if(!window.ExcelJS)throw Error('No se cargó ExcelJS. Revisa la conexión y actualiza la página.');const book=new window.ExcelJS.Workbook();book.creator='Facturación PDV';return book;}
+const factBorder={top:{style:'thin',color:{argb:'FFD0DBE8'}},left:{style:'thin',color:{argb:'FFD0DBE8'}},bottom:{style:'thin',color:{argb:'FFD0DBE8'}},right:{style:'thin',color:{argb:'FFD0DBE8'}}};
+const factFill=color=>({type:'pattern',pattern:'solid',fgColor:{argb:color}});
+function addStyledSheet(book,name,data,widths){
+ const sheet=book.addWorksheet(name,{views:[{state:'frozen',ySplit:1,showGridLines:false}]});
+ const headers=data[0]||[],cols=Math.max(headers.length,...data.slice(0,1).map(r=>r.length));if(!cols)return sheet;
+ const notes=name==='REGLAS'||name==='INSTRUCCIONES';
+ const lastIsTotal=data.length>1&&String(data[data.length-1][0]).startsWith('TOTAL FILTRADO');
+ const sample=data.slice(1,151);
+ for(let j=0;j<cols;j++){
+  const header=String(headers[j]??'');const maxLen=sample.reduce((m,r)=>Math.max(m,String(r[j]??'').length),0);
+  sheet.getColumn(j+1).width=widths?.[j]||Math.min(notes&&j===1?85:45,Math.max(12,Math.min(header.length+2,32),Math.min(maxLen+2,45)));
+  if(notes&&j===1)sheet.getColumn(j+1).width=Math.max(55,sheet.getColumn(j+1).width);
+ }
+ for(let i=0;i<data.length;i++){
+  const row=sheet.addRow(data[i]);const head=i===0,total=lastIsTotal&&i===data.length-1;
+  let rowLines=1;
+  for(let j=0;j<cols;j++){
+   const cell=row.getCell(j+1),header=String(headers[j]??'').toUpperCase(),v=cell.value;
+   const cash=/S\/|现有派费/.test(header),percent=/%/.test(header),hours=/(?: H$|^HORAS|^TIEMPO|^UMBRAL|^EXCESO|PROMEDIO)/.test(header),count=/^(GUIAS|DISTRITOS|FILAS|SIN CALCULO)/.test(header);
+   const wrap=head||notes||typeof v==='string'&&v.length>sheet.getColumn(j+1).width;
+   cell.border=factBorder;cell.font={name:'Calibri',size:11,bold:head||total,color:{argb:head?'FFFFFFFF':total?'FF163A61':'FF24364B'}};
+   cell.fill=factFill(head?'FF1C395F':total?'FFDCEAF8':i%2===0?'FFF4F8FC':'FFFFFFFF');
+   cell.alignment={vertical:'middle',horizontal:head?'center':typeof v==='number'?'right':'left',wrapText:!!wrap};
+   if(typeof v==='number'){if(cash)cell.numFmt='"S/" #,##0.00;[Red]-"S/" #,##0.00';else if(percent)cell.numFmt='0.00"%"';else if(hours)cell.numFmt='#,##0.00';else if(count)cell.numFmt='#,##0';}
+   if(!head&&wrap&&typeof v==='string')rowLines=Math.max(rowLines,Math.ceil(v.length/Math.max(1,sheet.getColumn(j+1).width-2)));
+  }
+  row.height=head?32:Math.min(409,Math.max(17,rowLines*15+3));
+ }
+ if(!notes)sheet.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,data.length-(lastIsTotal?1:0)),column:cols}};
+ return sheet;
+}
+function exportFilename(name){return String(name||'FACTURACION').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,150)||'FACTURACION';}
+function downloadExportBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+async function downloadStyledWorkbook(book,name){const bytes=await book.xlsx.writeBuffer();downloadExportBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),exportFilename(name)+'.xlsx');}
+let batchExportBusy=false;
+function batchExportStatus(msg,error=false){const el=$('batchExportStatus');el.textContent=msg;el.classList.toggle('is-error',error);setStatus(msg);}
+async function exportBatch(kind){
+ if(!Cloud.admin())return notify('Acción restringida.',true);if(batchExportBusy)return;
+ const buttons=['btnExport','btnZipPDVs','btnExportGroups'].map($);batchExportBusy=true;buttons.forEach(b=>b.disabled=true);
+ try{
+  if(!result)throw Error('No hay información que exportar.');
+  applyFilters();
+  const allGroups=kind==='groups'&&$('groupExportScope').value==='ALL';
+  const base=M.num($('simHours').value);if(base==null||base<=0)throw Error('Ingresa un umbral de simulación válido y mayor que cero.');
+  const settings=structuredClone({...config,period:selectedPeriod(),refPeriod:$('refPeriod').value}),stats=structuredClone(sourceStats||{}),period=settings.period;
+  const membership=new Map(pdvGroupMembership),groups=structuredClone(pdvGroups),groupNames=new Map([...membership].map(([p,id])=>[p,groups.find(g=>g.id===id)?.nombre||'SIN GRUPO']));
+  const details=allGroups?result.details:view.details,summary=allGroups?accumulate(details).summary:view.summary;
+  if(!details.length)throw Error('No hay guías para exportar en el alcance seleccionado.');
+  const approvals=new Map(summary.map(g=>[g.key,approvalFor(g)]));
+  const ctx={base,membership,groups,groupNames,approvals};
+  const buckets=new Map();
+  const groupById=new Map(groups.map(g=>[g.id,g.nombre]));
+  const keyFor=pdv=>kind==='pdv'?pdv:(membership.get(pdv)||'__SIN_GRUPO__');
+  const nameFor=key=>kind==='pdv'?key:(groupById.get(key)||'SIN_AGRUPACION');
+  for(const r of details){const key=keyFor(r.pdv);if(!buckets.has(key))buckets.set(key,{name:nameFor(key),details:[],summary:[],pdvs:new Set()});const b=buckets.get(key);b.details.push(r);b.pdvs.add(r.pdv);}
+  for(const g of summary)buckets.get(keyFor(g.pdv))?.summary.push(g);
+  const entries=[...buckets.values()].sort((a,b)=>a.name.localeCompare(b.name,'es'));
+  const makeBook=b=>buildExportWorkbook(b.summary,b.details,{...settings,tariffs:Object.fromEntries(Object.entries(settings.tariffs||{}).filter(([p])=>b.pdvs.has(p)))},stats,ctx);
+  // Un único grupo se descarga directamente; por PDV siempre se entrega ZIP.
+  if(kind==='groups'&&entries.length===1){const b=entries[0];batchExportStatus('Generando Excel de '+b.name+'…');const bytes=await makeBook(b).xlsx.writeBuffer();if(!Cloud.admin()||selectedPeriod()!==period)throw Error('Se cambió el periodo o la sesión; se canceló la exportación.');downloadExportBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),exportFilename(`FACTURACION_${period}_GRUPO_${b.name}`)+'.xlsx');batchExportStatus(`Excel generado: ${b.name} · ${fnum(b.details.length,0)} guías.`);return;}
+  if(!window.JSZip)throw Error('No se cargó JSZip. Revisa la conexión y actualiza la página.');
+  const zip=new window.JSZip();
+  for(let i=0;i<entries.length;i++){
+   if(!Cloud.admin()||selectedPeriod()!==period)throw Error('Se cambió el periodo o la sesión; se canceló la exportación.');
+   const b=entries[i];batchExportStatus(`Generando Excel ${i+1}/${entries.length}: ${b.name} · ${fnum(b.details.length,0)} guías…`);
+   await new Promise(r=>setTimeout(r,0));
+   const workbook=makeBook(b),bytes=await workbook.xlsx.writeBuffer();
+   zip.file(`${String(i+1).padStart(3,'0')}_${exportFilename(`FACTURACION_${period}_${b.name}`)}.xlsx`,bytes);
+  }
+  batchExportStatus('Comprimiendo ZIP…');
+  const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
+  if(!Cloud.admin()||selectedPeriod()!==period)throw Error('Se cambió el periodo o la sesión; se canceló la exportación.');
+  downloadExportBlob(blob,`FACTURACION_${period}_${kind==='pdv'?'PDV_FILTRADOS':allGroups?'TODAS_AGRUPACIONES':'AGRUPACIONES_FILTRADAS'}.zip`);
+  batchExportStatus(`ZIP generado: ${entries.length} Excel · ${fnum(details.length,0)} guías.`);
+ }catch(e){batchExportStatus('Error de exportación: '+e.message,true);notify(e.message,true);console.error(e);}finally{batchExportBusy=false;buttons.forEach(b=>b.disabled=false);}
+}
+function buildExportWorkbook(summary,details,settings,stats,ctx={}){
+ const newBase=ctx.base??M.num($('simHours').value);if(newBase==null||newBase<=0)throw Error('Ingresa un umbral de simulación válido y mayor que cero antes de exportar.');
+ const getApproval=ctx.approvals?g=>ctx.approvals.get(g.key)||null:approvalFor;
+ const groupName=ctx.groupNames?pdv=>ctx.groupNames.get(pdv)||'SIN GRUPO':groupNameForPDV;
  const base=newBase,rule=settings.rule||initialConfig().rule;
  const simGroups=new Map();let totalSim=0,totalDiff=0;
  const rSim=new Map();
@@ -854,13 +933,13 @@ function exportData(summary,details,name,settings,stats){
  const simLabel=`NETO SIMULACION ${fnum(base,2)} H S/`,diffLabel=`DIFERENCIA VS ${fnum(base,2)} H S/`;
  const resHeaders=['DEPARTAMENTO','PROVINCIA','DISTRITO','PDV','OK','OK POR','OK FECHA','GUIAS','PROMEDIO LOGRADO H','MEJOR PDV','MEJOR TIEMPO H','UMBRAL H','CONSOLIDACION H','RETRASLADO H','TIEMPO ADICIONAL H','NECESARIO DESPACHO H','TIEMPO ESTABLECIDO H','UMBRAL ESTABLECIDO H','ORIGEN BASE','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'NETO S/','OBSERVACIONES'];
  const drHeaders=['GUIA','PDV','DEPARTAMENTO','PROVINCIA','DISTRITO','DIA REPARTO','TIEMPO LOGRADO H','TIEMPO ESTABLECIDO H','UMBRAL ESTABLECIDO H','EXCESO H','TARIFA S/','TIPO TARIFA','REDUCCION %','PAGO %','DESCUENTO S/',simLabel,diffLabel,'NETO S/','ESTADO','FECHA HORA RECEPCION','FECHA HORA ENTREGA','HORAS INCIDENCIA','UMBRAL AJUSTADO','COMPENSACION INCIDENCIA S/','EVENTOS ID'];
- const summaryRows=[resHeaders,...summary.map(g=>{const sim=simGroups.get(g.key)||{simNet:0,diffNet:0};return[g.dept,g.prov,g.dist,g.pdv,approvalFor(g)?'SI':'NO',approvalFor(g)?.aprobado_por||'',approvalFor(g)?.aprobado_en||'',g.count,g.promedio,g.bestPDV,g.bestHours,g.umbral,g.consolidacion,g.retraslado,g.adicional,g.necesario,g.establecido,g.umbralEst,g.origen,g.gross,g.discount,sim.simNet,sim.diffNet,g.net,g.observaciones];})];
- const pdvRows=summarizeByPDV(summary,simGroups);
+ const summaryRows=[resHeaders,...summary.map(g=>{const sim=simGroups.get(g.key)||{simNet:0,diffNet:0};return[g.dept,g.prov,g.dist,g.pdv,getApproval(g)?'SI':'NO',getApproval(g)?.aprobado_por||'',getApproval(g)?.aprobado_en||'',g.count,g.promedio,g.bestPDV,g.bestHours,g.umbral,g.consolidacion,g.retraslado,g.adicional,g.necesario,g.establecido,g.umbralEst,g.origen,g.gross,g.discount,sim.simNet,sim.diffNet,g.net,g.observaciones];})];
+ const pdvRows=summarizeByPDV(summary,simGroups,getApproval);
  const pdvHeaders=['AGRUPACION','PDV','DISTRITOS CUBIERTOS','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','GUIAS SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'NETO S/'];
- const pdvSheet=[pdvHeaders,...pdvRows.map(g=>[groupNameForPDV(g.pdv),g.pdv,g.distritos,g.guias,g.promedio,g.ok,g.pending,g.bruto,g.descuentos,g.simNet,g.diffNet,g.neto])];
+ const pdvSheet=[pdvHeaders,...pdvRows.map(g=>[groupName(g.pdv),g.pdv,g.distritos,g.guias,g.promedio,g.ok,g.pending,g.bruto,g.descuentos,g.simNet,g.diffNet,g.neto])];
  if(pdvRows.length){pdvSheet.push(['TOTAL FILTRADO','',pdvRows.reduce((a,g)=>a+g.distritos,0),details.length,details.length?details.reduce((a,r)=>a+(Number(r.horas)||0),0)/details.length:null,pdvRows.reduce((a,g)=>a+g.ok,0),pdvRows.reduce((a,g)=>a+g.pending,0),M.money(pdvRows.reduce((a,g)=>a+g.bruto,0)),M.money(pdvRows.reduce((a,g)=>a+g.descuentos,0)),totalSim,totalDiff,M.money(pdvRows.reduce((a,g)=>a+g.neto,0))]);}
  const groupSheet=[['AGRUPACION','PDV INCLUIDOS','DISTRITOS (COBERTURAS)','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'NETO S/']];
- for(const g of groupedPDVRows(pdvRows)){
+ for(const g of groupedPDVRows(pdvRows,ctx.membership,ctx.groups)){
    const members=g.rows,agg=aggregatePDVRows(members);
    groupSheet.push([g.name,members.map(x=>x.pdv).join(', '),agg.distritos,agg.guias,agg.promedio,agg.ok,agg.pending,agg.bruto,agg.descuentos,agg.simNet,agg.diffNet,agg.neto]);
  }
@@ -873,15 +952,25 @@ function exportData(summary,details,name,settings,stats){
  const tarifRows=[['PDV','MODALIDAD','TARIFA ESTANDAR S/','DEPARTAMENTO/PROVINCIA/DISTRITO','TARIFA ZONAL S/']];
  for(const [pdv,t] of Object.entries(settings.tariffs||{})){tarifRows.push([pdv,t.mode,t.standard,'','']);for(const [key,value] of Object.entries(t.zones||{}))tarifRows.push([pdv,t.mode,t.standard,key.replaceAll('|',' / '),value]);}
  const ruleRows=[['PARAMETRO','VALOR'],['Periodo',settings.period||selectedPeriod()],['Periodo referencia',settings.refPeriod||selectedPeriod()],['Porcentaje reducción (%)',rule.rate],['Horas por bloque',rule.step],['Exceso máximo permitido (h)',rule.maxExcess],['Mínimo guías mejor PDV',settings.minGuides],['Umbral simulado (h)',base],['Neto simulado del Excel (S/)',totalSim],['Diferencia neto real - simulado (S/)',totalDiff],['Guías fuente',stats?.valid||''],['Duplicados descartados',stats?.duplicates||0],['Conflictos entre PDV',stats?.pdvConflicts||0],['Guías de otros meses excluidas',stats?.excludedOtherMonths||0],['Filas inválidas',stats?.invalid||0],['Simulación','Comparación únicamente; NO modifica liquidaciones ni parámetros guardados. Se utilizan solo guías con neto real y tarifa calculados.'],['Guías con horas de incidencia',details.filter(r=>r.incidenciaHoras>0).length],['Compensación por incidencias S/',M.money(details.reduce((sum,r)=>sum+(r.incidenciaCompensacion||0),0))],['Eventos aprobados',(settings.incidents||[]).length],['Regla exceso máximo','Pago 0% si horas excedentes > máximo (no >=)'],['Primera reducción','Inmediatamente al superar umbral; en cada frontera adicional, siguiente descuento']];
- const book=XLSX.utils.book_new();
- for(const [sheetName,data] of [['RESUMEN',summaryRows],['RESUMEN_PDV',pdvSheet],['RESUMEN_GRUPOS',groupSheet],['DETALLE',detailRows],['INCIDENCIAS',incRows],['TARIFAS',tarifRows],['REGLAS',ruleRows]]){
-  const sh=XLSX.utils.aoa_to_sheet(clean(data));
-  sh['!cols']=data[0].map(v=>({wch:Math.min(36,Math.max(13,String(v).length+2))}));
-  XLSX.utils.book_append_sheet(book,sh,sheetName);
- }
- XLSX.writeFile(book,name+'.xlsx',{compression:true});
+ const book=newStyledWorkbook();
+ for(const [sheetName,data] of [['RESUMEN',summaryRows],['RESUMEN_PDV',pdvSheet],['RESUMEN_GRUPOS',groupSheet],['DETALLE',detailRows],['INCIDENCIAS',incRows],['TARIFAS',tarifRows],['REGLAS',ruleRows]])addStyledSheet(book,sheetName,data.map(row=>row.map(csvSafe)));
+ return book;
 }
-async function exportCurrent(){if(!view.details.length){notify('No hay información que exportar.',true);return;}setStatus(`Generando Excel de ${fnum(view.details.length,0)} guías filtradas…`);await new Promise(r=>setTimeout(r,50));try{const configSnapshot=structuredClone({...config,period:selectedPeriod(),refPeriod:$('refPeriod').value});exportData(view.summary,view.details,`FACTURACION_${selectedPeriod()}_${selectedPDVs.size?Array.from(selectedPDVs).join('_'):'SELECCION'}`,configSnapshot,sourceStats);setStatus(`Excel generado: ${fnum(view.details.length,0)} guías del filtro actual.`);}catch(e){setStatus('Error de exportación: '+e.message);notify(e.message,true);}}
+async function exportData(summary,details,name,settings,stats){await downloadStyledWorkbook(buildExportWorkbook(summary,details,settings,stats),name);}
+
+async function exportCurrent(){
+ if(!Cloud.admin())return notify('Acción restringida.',true);if(batchExportBusy)return;applyFilters();
+ if(!view.details.length){notify('No hay información que exportar.',true);return;}
+ const buttons=['btnExport','btnZipPDVs','btnExportGroups'].map($);batchExportBusy=true;buttons.forEach(b=>b.disabled=true);
+ try{const details=view.details,summary=view.summary,period=selectedPeriod(),configSnapshot=structuredClone({...config,period,refPeriod:$('refPeriod').value});
+  const name=`FACTURACION_${period}_${selectedPDVs.size?Array.from(selectedPDVs).join('_'):'SELECCION'}`;
+  setStatus(`Generando Excel de ${fnum(details.length,0)} guías filtradas…`);
+  const book=buildExportWorkbook(summary,details,configSnapshot,sourceStats);const bytes=await book.xlsx.writeBuffer();
+  if(!Cloud.admin()||selectedPeriod()!==period)throw Error('Se cambió el periodo o la sesión; se canceló la exportación.');
+  downloadExportBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),exportFilename(name)+'.xlsx');
+  setStatus(`Excel generado: ${fnum(details.length,0)} guías del filtro actual.`);
+ }catch(e){setStatus('Error de exportación: '+e.message);notify(e.message,true);}finally{batchExportBusy=false;buttons.forEach(b=>b.disabled=false);}
+}
 async function closePeriod(){
  if(!Cloud.admin())return notify('Solo administrador puede cerrar liquidaciones.',true);
  if(!incidenciasReady)return notify('Verifica la sincronización del calendario antes de cerrar.',true);
@@ -936,7 +1025,7 @@ async function exportSnapshot(id){
   const [summary,details,privateData]=await Promise.all([
    Cloud.readSummary(id),Cloud.readAllDetails(id,{},(n,total)=>setStatus(`Leyendo ${fnum(n,0)} / ${fnum(total,0)} guías…`)),Cloud.readPrivate(id)
   ]);
-  exportData(summary,details,`FACTURACION_FINALIZADA_${item.periodo}_V${item.version}`,
+  await exportData(summary,details,`FACTURACION_FINALIZADA_${item.periodo}_V${item.version}`,
    privateData.configuracion,privateData.estadisticas);
   setStatus('Histórico exportado: '+item.periodo+' V'+item.version);
  }catch(e){notify('Error exportando historial: '+e.message,true);}
@@ -1061,7 +1150,7 @@ async function exportPublished(){
     settings.tariffs[r.pdv]={mode:'SEGUN DETALLE HISTORICO',standard:null,zones:{}};
    }
   }
-  exportData(summary,details,`FACTURACION_PUBLICADA_${publishedCurrent.periodo}_V${publishedCurrent.version}_${pdv||'MIS_PDV'}`,
+  await exportData(summary,details,`FACTURACION_PUBLICADA_${publishedCurrent.periodo}_V${publishedCurrent.version}_${pdv||'MIS_PDV'}`,
     settings,stats);
   renderPublishedSummary();notify('Excel publicado generado para los PDV autorizados.');
  }catch(e){notify('Error exportando: '+e.message,true);}
@@ -1118,7 +1207,7 @@ function bindCloudEvents(){
 }
 
 function bindEvents(){document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.tab-panel').forEach(x=>x.classList.toggle('active',x.id===`tab-${btn.dataset.tab}`));if(btn.dataset.tab==='historico')renderHistory();}));
- $('period').addEventListener('change',async()=>{rememberWorkingState();try{await loadPeriod();}catch(err){syncStatus('No se pudo recuperar el periodo: '+err.message,true);notify(err.message,true);}});$('fileInput').addEventListener('change',e=>importFile(e.target.files?.[0]));$('incFechasFile').addEventListener('change',async e=>{try{await importIncidenceDates(e.target.files?.[0]);}catch(err){notify('Fechas: '+err.message,true);}finally{e.target.value='';}});$('btnRefreshIncidents').addEventListener('click',()=>refreshApprovedIncidents());$('btnExport').addEventListener('click',exportCurrent);
+ $('period').addEventListener('change',async()=>{rememberWorkingState();try{await loadPeriod();}catch(err){syncStatus('No se pudo recuperar el periodo: '+err.message,true);notify(err.message,true);}});$('fileInput').addEventListener('change',e=>importFile(e.target.files?.[0]));$('incFechasFile').addEventListener('change',async e=>{try{await importIncidenceDates(e.target.files?.[0]);}catch(err){notify('Fechas: '+err.message,true);}finally{e.target.value='';}});$('btnRefreshIncidents').addEventListener('click',()=>refreshApprovedIncidents());$('btnExport').addEventListener('click',exportCurrent);$('btnZipPDVs').addEventListener('click',()=>exportBatch('pdv'));$('btnExportGroups').addEventListener('click',()=>exportBatch('groups'));
  $('btnBackupDraft').addEventListener('click',()=>backupDraft().catch(e=>notify('Respaldo: '+e.message,true)));
  $('btnSaveCloudDraft').addEventListener('click',()=>saveCloudDraft());
  $('btnLoadCloudDraft').addEventListener('click',()=>restoreCloudDraft());

@@ -1,5 +1,5 @@
 /*
- * PENALIDADES · EXPORTACION MASIVA POR AGRUPACION v3
+ * PENALIDADES · EXPORTACION MASIVA POR AGRUPACION v3.2
  * Complemento de SOLO LECTURA. No crea tablas, no escribe en Supabase.
  * Obtiene liquidaciones/grupos desde penalidades_obtener_resumen y
  * detalle completo (paginado) desde penalidades_obtener_items.
@@ -26,7 +26,7 @@
   function getItemPenalty(item){return clean(choose(item?.penalty,item?.penalizacion))||'Sin tipo';}
   function getItemReason(item){return clean(choose(item?.reason,item?.motivo_decision))||'Sin motivo de decisión';}
   function getItemCost(item){const n=Number(choose(item?.cost,item?.costo,0));if(!Number.isFinite(n))throw new Error('Importe no numérico en una penalidad. No se generó un Excel incompleto.');return n;}
-  function getItemPercent(item){const n=Number(choose(item?.exemptionPercent,item?.porcentaje_exoneracion,item?.exonerated?100:0));return Number.isFinite(n)?Math.min(100,Math.max(0,n)):0;}
+  function getItemPercent(item){const n=Number(item?.exemptionPercent??item?.porcentaje_exoneracion??(item?.exonerated?100:0));return Number.isFinite(n)?Math.min(100,Math.max(0,n)):0;}
   function getItemGuide(item){return clean(choose(item?.tracking,item?.guia,item?.numero_guia));}
   function selectRecords(state,groupId,period=''){
     const groups=Array.isArray(state?.groups)?state.groups:[];
@@ -41,15 +41,34 @@
     for(const r of selected){const id=getRecordId(r);if(!id)throw new Error('Hay una liquidación sin ID. No se puede verificar la descarga completa.');if(ids.has(id))throw new Error('La lista contiene liquidaciones duplicadas. No se generó el Excel.');ids.add(id);}
     return selected.sort((a,b)=>getRecordPeriod(a).localeCompare(getRecordPeriod(b))||getRecordPdv(a).localeCompare(getRecordPdv(b),'es'));
   }
-  function createAccumulator(){return {records:[],detail:[],consolidated:new Map(),recordSummaries:[],rowCount:0,initCents:0,finalCents:0};}
-  function addRecord(acc,record,items,groupName){
+  function createAccumulator(){return {records:[],guideDetail:[],missingRetention:0,detail:[],consolidated:new Map(),recordSummaries:[],rowCount:0,initCents:0,finalCents:0};}
+  function appliedCost(item,record,rates={}){
+    const cost=getItemCost(item),penalty=norm(getItemPenalty(item));
+    if(!penalty.includes('EXCEDE')||!penalty.includes('SLA'))return cost;
+    const key=cost>=0&&cost<=999999999999.99?(Math.round(cost*100)/100).toFixed(2):'0.00';
+    const rate=rates[item.period??getRecordPeriod(record)]?.[String(item.pdv??getRecordPdv(record)).trim().toUpperCase()]?.[key];
+    return rate==null||!Number.isFinite(rate)||rate<0||rate>999999999999.99?cost:Number(rate.toFixed(9));
+  }
+  // Mismo esquema que downloadExcel() del Detalle de penalidades.
+  const detailHeaders=['GUIA','PENALIDAD','PDV','PORCENTAJE DE EXONERACION','MONTO FINAL (S/)','MOTIVO DE DECISION','MONTO INICIAL APLICADO (S/)','RETENCIÓN PARA MEJORA (%)','RETENCIÓN PARA MEJORA (S/)'];
+  const detailWidths=[22,44,20,27,20,40,32,27,26];
+  function retentionPct(item){
+    const value=item.retentionPercent??item.retencion_mejora_porcentaje??0,n=Number(value);
+    return Number.isFinite(n)?Math.round(Math.max(0,Math.min(100,n))*100)/100:0;
+  }
+  function guideRow(item,record,groupName,cost){
+    const pct=getItemPercent(item),final=cost-cost*pct/100,ret=retentionPct(item);
+    return [item.tracking??item.guia??item.numero_guia??'',String(item.penalty??item.penalizacion??'').trim()||'Sin tipo de penalización',item.pdv??getRecordPdv(record),pct,final,item.reason??item.motivo_decision??'',cost,ret,final*ret/100];
+  }
+  function addRecord(acc,record,items,groupName,rates={},includeGuides=false){
     const byReason=new Map(),guideIds=new Set(),seenItems=new Set();
     for(const item of items){
       if(!item||typeof item!=='object')throw new Error('El detalle contiene una fila no válida.');
       const itemId=clean(item.id);
       if(itemId){if(seenItems.has(itemId))throw new Error('Una penalidad se repitió al paginar '+getRecordPdv(record)+'. Reintenta cuando termine la sincronización.');seenItems.add(itemId);}
       const guide=getItemGuide(item);if(guide)guideIds.add(guide);
-      const penalty=getItemPenalty(item),reason=getItemReason(item),key=norm(penalty)+'\u0000'+norm(reason),cost=getItemCost(item),final=cost*(1-getItemPercent(item)/100);
+      const penalty=getItemPenalty(item),reason=getItemReason(item),key=norm(penalty)+'\u0000'+norm(reason),cost=appliedCost(item,record,rates),final=cost-cost*getItemPercent(item)/100;
+      if(includeGuides){acc.guideDetail.push(guideRow(item,record,groupName,cost));if(item.retentionPercent==null&&item.retencion_mejora_porcentaje==null)acc.missingRetention++;}
       if(!byReason.has(key))byReason.set(key,{penalty,reason,cost:0,final:0,rows:0});
       const entry=byReason.get(key);entry.cost+=cost;entry.final+=final;entry.rows++;
     }
@@ -120,10 +139,12 @@
     if(!state||!Array.isArray(state.records)||!Array.isArray(state.groups))throw new Error('El resumen Supabase no incluye grupos y liquidaciones en el formato esperado. No se generará una exportación parcial.');
     return state;
   }
-  async function fetchAndAggregate(client,acc,record,groupName,update){
+  async function fetchAndAggregate(client,acc,record,groupName,update,rates={},includeGuides=false){
     let offset=0,items=[],page=0;
     while(true){
-      const data=await rpc(client,'penalidades_obtener_items',{p_record_key:getRecordId(record),p_offset:offset,p_limit:PAGE_SIZE});
+      let data=await rpc(client,'penalidades_obtener_items',{p_record_key:getRecordId(record),p_offset:offset,p_limit:PAGE_SIZE});
+      if(typeof data==='string')data=JSON.parse(data);
+      if(!Array.isArray(data))data=['items','rows','data','result'].map(k=>data?.[k]).find(Array.isArray);
       if(!Array.isArray(data))throw new Error('Supabase no devolvió las penalidades como lista para '+getRecordPdv(record));
       items.push(...data);page++;
       if(data.length<PAGE_SIZE)break;
@@ -131,7 +152,9 @@
       if(page>=1000)throw new Error('Se alcanzó un límite preventivo de paginación. No se descargó un archivo parcial.');
       update?.(`Leyendo ${getRecordPdv(record)}: ${items.length.toLocaleString('es-PE')} penalidades…`);
     }
-    addRecord(acc,record,items,groupName);
+    const expected=record.summary?.count;
+    if(expected!=null&&expected!==''&&Number.isFinite(Number(expected))&&Number(expected)!==items.length)throw Error(`Detalle incompleto o actualizado durante la descarga: ${getRecordPdv(record)} ${getRecordPeriod(record)} (esperado ${expected}, leído ${items.length}). Actualiza y reintenta.`);
+    addRecord(acc,record,items,groupName,rates,includeGuides);
   }
   async function collectGroup(client,groupId,period,update){
     const state=await loadState(client);
@@ -209,19 +232,27 @@
       ui.state=state;ui.loaded=true;
     }finally{ui.busy=false;refreshControls(doc,true);}
   }
-  async function collectRecords(client,state,job,update){
+  async function collectRecords(client,state,job,update,includeGuides=false){
     const acc=createAccumulator();
     for(let i=0;i<job.records.length;i++){
       const record=job.records[i];update?.(`Liquidación ${i+1}/${job.records.length} · ${getRecordPdv(record)} · ${getRecordPeriod(record)}`);
-      await fetchAndAggregate(client,acc,record,groupLabel(state,groupKey(state,record)),update);
+      await fetchAndAggregate(client,acc,record,groupLabel(state,groupKey(state,record)),update,state.slaRates,includeGuides);
     }
     if(acc.records.length!==job.records.length)throw Error('No se completó la lectura de las liquidaciones.');
+    if(includeGuides&&acc.guideDetail.length!==acc.rowCount)throw Error("La cantidad de filas del detalle no coincide con las penalidades leídas.");
     return acc;
   }
   async function createStyledBuffer(ExcelJS,acc,label,period,simulation,mode='group'){
     if(!ExcelJS?.Workbook)throw Error('No se cargó ExcelJS. Revisa la conexión y recarga Penalidades.');
     const wb=new ExcelJS.Workbook();wb.creator='Penalidades';
-    for(const tab of workbookData(acc,label,period)){
+    const tabs=workbookData(acc,label,period);
+    if(mode!=='group'){
+      if(acc.guideDetail.length!==acc.rowCount)throw Error('No se dispone del detalle completo por guía.');
+      const detailTab={name:'Detalle de guías',values:[detailHeaders,...acc.guideDetail],totalIndex:-1,currency:[4,6,8],percent:[3,7],widths:detailWidths};
+      tabs.unshift(detailTab);
+    }
+    for(const tab of tabs){
+      if(tab.values.length>1048576)throw Error('El detalle supera el límite de filas de Excel; descarga menos periodos.');
       if(tab.name==='CONTROL'){tab.values[1][0]=mode==='group'?'Agrupación':'PDV';tab.values[2][1]=[...new Set(acc.recordSummaries.map(r=>r.period))].sort().join(', ')||period||'Sin periodo';tab.values[8][1]='Todas las penalidades guardadas de las liquidaciones incluidas, sin aplicar filtros del detalle individual';}
       const ws=wb.addWorksheet(tab.name,{views:[{state:'frozen',ySplit:1}]});
       ws.columns=tab.widths.map(width=>({width}));
@@ -235,14 +266,22 @@
           const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};
           cell.alignment={vertical:'middle',horizontal:money||typeof cell.value==='number'?'right':'left',wrapText:header||tab.name==='CONTROL'};
           if(money&&typeof cell.value==='number')cell.numFmt=CURRENCY;
+          if(!header&&tab.percent?.includes(c)&&typeof cell.value==='number')cell.numFmt='0.##"%"';
         }
       }
-      if(tab.name!=='CONTROL'&&tab.values.length>2)ws.autoFilter={from:{row:1,column:1},to:{row:tab.totalIndex,column:tab.values[0].length}};
-      if(tab.name==='CONTROL'){const row=ws.addRow(['Tipo de liquidación',simulation?'SIMULACIÓN · no afecta registros reales':'REAL']);for(let i=1;i<=2;i++){const cell=row.getCell(i);cell.font={name:'Aptos',bold:true,size:10};const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};}ws.getRow(9).height=34;ws.getRow(10).height=34;ws.getRow(11).height=34;}
+      if(tab.name!=='CONTROL'&&tab.values.length>1)ws.autoFilter={from:{row:1,column:1},to:{row:tab.totalIndex>=0?tab.totalIndex:tab.values.length,column:tab.values[0].length}};
+      if(tab.name==='CONTROL'){if(mode!=='group'){ws.addRow(['Detalle de guías','Mismas nueve columnas del Excel individual. Todas las penalidades guardadas; sin filtros del detalle. Montos por fila sin redondeo intermedio. '+(acc.missingRetention?` ${acc.missingRetention} filas sin retención informada por el servidor: se usa 0, igual que en el Excel individual.`:'')+'']);ws.getRow(ws.rowCount).getCell(2).alignment={wrapText:true,vertical:'middle'};ws.getRow(ws.rowCount).height=48;}const row=ws.addRow(['Tipo de liquidación',simulation?'SIMULACIÓN · no afecta registros reales':'REAL']);for(let i=1;i<=2;i++){const cell=row.getCell(i);cell.font={name:'Aptos',bold:true,size:10};const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};}ws.getRow(9).height=34;ws.getRow(10).height=34;ws.getRow(11).height=34;}
     }
     return wb.xlsx.writeBuffer();
   }
   function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+  async function loadRates(client){
+    const {data,error}=await client.rpc('penalidades_obtener_multiplicadores_sla');
+    if(error){if(['PGRST202','42883'].includes(error.code))return {};throw Error('No se pudieron consultar los montos SLA: '+error.message);}
+    if(!Array.isArray(data))throw Error('Formato de montos SLA no reconocido.');
+    const rates={};for(const row of data){const period=clean(row.periodo),pdv=clean(row.pdv).toUpperCase(),amount=Number(row.monto_subtipo),rate=row.multiplicador==null?null:Number(row.multiplicador);if(!period||!pdv||!Number.isFinite(amount)||rate==null||!Number.isFinite(rate)||rate<0)continue;((rates[period]??={})[pdv]??={})[amount.toFixed(2)]=rate;}
+    return rates;
+  }
   async function exportFromUI(doc,mode){
     if(ui.busy)return;
     const groupIds=selectedGroups(doc),period=doc.getElementById(IDS.period).value,marked=markedSelection();
@@ -251,6 +290,7 @@
       if(!root.ExcelJS?.Workbook||!root.JSZip)throw Error('No se cargaron las bibliotecas ExcelJS y JSZip. Recarga la página.');
       message(doc,'Consultando las liquidaciones guardadas en Supabase…');
       const client=await getClient(),state=await loadState(client);
+      state.slaRates=await loadRates(client);
       let records,empty=[];
       if(mode==='marked')records=selectMarked(state,marked);
       else{
@@ -266,7 +306,7 @@
       for(let i=0;i<jobs.length;i++){
         const job=jobs[i],prefix=job.simulation?'SIMULACION_':'',base=`${prefix}PENALIDADES_${mode==='group'?'GRUPO':'PDV'}_${filename(job.label)}_${scope}`;
         let name=base+'.xlsx',n=2;while(used.has(name)){name=base+'_'+n+++'.xlsx';}used.add(name);
-        const acc=await collectRecords(client,state,job,t=>message(doc,`Archivo ${i+1}/${jobs.length} · ${job.label} · ${t}`));
+        const acc=await collectRecords(client,state,job,t=>message(doc,`Archivo ${i+1}/${jobs.length} · ${job.label} · ${t}`),mode!=='group');
         const buffer=await createStyledBuffer(root.ExcelJS,acc,job.label,mode==='marked'?'':period,job.simulation,mode);total+=acc.rowCount;
         if(zip)zip.file((job.simulation?'SIMULACIONES/':'')+name,buffer);else single={buffer,name};
       }
@@ -283,7 +323,7 @@
     box.innerHTML=`<div style="flex:1 1 240px;max-width:310px"><div style="font-size:12px;font-weight:700;margin-bottom:5px">Excel masivo por agrupación</div><div style="display:flex;gap:6px;margin-bottom:5px"><button class="btn soft" type="button" id="${IDS.all}">Marcar todas</button><button class="btn" type="button" id="${IDS.none}">Quitar marcas</button></div><fieldset id="${IDS.group}" aria-label="Seleccionar agrupaciones" style="margin:0;max-height:160px;overflow:auto;background:white;border:1px solid #ccd8e4;border-radius:6px;padding:5px 8px;min-width:0">Cargando agrupaciones…</fieldset></div>
       <div style="flex:1 1 170px;max-width:220px"><label for="${IDS.period}" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">Periodo de agrupaciones</label><select id="${IDS.period}" style="width:100%;min-height:36px"><option value="">Todos los periodos</option></select></div>
       <div style="flex:2 1 360px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:16px"><button class="btn soft" type="button" id="${IDS.refresh}">Actualizar grupos</button><button class="btn primary" type="button" id="${IDS.button}" disabled>Descargar Excel del grupo</button><button class="btn primary" type="button" id="${IDS.pdv}" disabled>ZIP por PDV de grupos</button><button class="btn primary" type="button" id="${IDS.marked}" disabled>ZIP por PDV seleccionados</button></div>
-      <div style="width:100%;font-size:12px;color:#47627e"><span id="${IDS.info}"></span><div style="margin-top:3px">ZIP por PDV seleccionados: usa las casillas de Registros guardados, incluso de otros filtros. El periodo de agrupaciones solo afecta a los dos botones de grupos. Se exportan las penalidades completas guardadas; las simulaciones van separadas.</div><div id="${IDS.status}" role="status" aria-live="polite" style="margin-top:3px"></div></div>`;
+      <div style="width:100%;font-size:12px;color:#47627e"><span id="${IDS.info}"></span><div style="margin-top:3px">ZIP por PDV seleccionados: usa las casillas de Registros guardados, incluso de otros filtros. El periodo de agrupaciones solo afecta a los dos botones de grupos. Los ZIP por PDV incluyen la hoja «Detalle de guías» con las mismas nueve columnas del Excel individual y una fila por penalidad guardada, exonerada o no; las simulaciones van separadas.</div><div id="${IDS.status}" role="status" aria-live="polite" style="margin-top:3px"></div></div>`;
     anchor.insertAdjacentElement('afterend',box);
     const group=doc.getElementById(IDS.group),periods=doc.getElementById(IDS.period);
     group.addEventListener('change',()=>refreshControls(doc,true));periods.addEventListener('change',()=>refreshControls(doc));
@@ -299,7 +339,7 @@
     const observer=new MutationObserver(()=>{if(mount(doc))observer.disconnect()});
     observer.observe(doc.documentElement,{childList:true,subtree:true});
   }
-  const api={selectRecords,createAccumulator,addRecord,workbookData,createWorkbook,collectGroup,install,roundCents,planJobs,selectMarked,createStyledBuffer,collectRecords};
+  const api={selectRecords,createAccumulator,addRecord,workbookData,createWorkbook,collectGroup,install,roundCents,planJobs,selectMarked,createStyledBuffer,collectRecords,guideRow,detailHeaders};
   root.PenalidadesExcelAgrupaciones=api;
   if(typeof module==='object'&&module?.exports)module.exports=api;
   if(typeof document!=='undefined'){

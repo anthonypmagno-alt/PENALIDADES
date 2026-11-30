@@ -17,16 +17,98 @@ const opsCount=r=>['i1','i2','i3'].reduce((n,k)=>n+Number(!!opsGet(r)[k]),0);
 const opsAllowed=r=>access.canExecute&&ops.loaded&&!ops.busy&&!state.loading&&!sharedLoading&&ops.scope.has(opsKey(r));
 function opsStatus(text,error=false){$('opsStatus').textContent=text;$('opsStatus').classList.toggle('ops-error',error)}
 async function opsRpc(accion,payload={}){if(!sharedClient)throw Error('Gestiones requieren Supabase.');const {data,error}=await sharedClient.rpc('v16_cobertura_gestiones',{p_accion:accion,p_payload:payload});if(error)throw Error(error.message);return data||{}}
-function opsToolbar(){const enabled=access.canExecute&&ops.loaded&&!ops.busy&&!state.loading&&!sharedLoading&&state.selectedGuides.size>0;for(const id of ['opsApplyComment','opsMark','opsUnmark'])$(id).disabled=!enabled;$('opsReload').disabled=ops.busy||state.loading||sharedLoading;$('opsComment').disabled=!access.canExecute;$('opsAttempt').disabled=!access.canExecute;}
+function opsToolbar(){const enabled=access.canExecute&&ops.loaded&&!ops.busy&&!state.loading&&!sharedLoading&&state.selectedGuides.size>0;for(const id of ['opsApplyComment','opsMark','opsUnmark'])$(id).disabled=!enabled;$('opsReload').disabled=ops.busy||state.loading||sharedLoading;for(const id of ['opsComment','opsAttempt','opsAttemptCount','opsClearComment'])$(id).disabled=!access.canExecute||ops.busy||state.loading||sharedLoading;$('opsComment').disabled=$('opsComment').disabled||$('opsClearComment').checked;$('opsBulkCatalog').disabled=$('opsComment').disabled||!ops.loaded;}
 async function loadOps(){if(ops.busy)return false;ops.busy=true;ops.loaded=false;opsStatus('Consultando gestiones guardadas…');opsToolbar();try{const d=await opsRpc('listar');ops.records=new Map((d.registros||[]).map(r=>[opsKey(r),r]));ops.scope=new Set((d.alcance||[]).map(r=>opsKey(r)));ops.loaded=true;opsStatus(`${fmt(ops.records.size)} gestiones guardadas · ${access.canExecute?'edición de guías publicadas':'solo consulta'}`);return true}catch(e){opsStatus('No se pudieron consultar gestiones: '+e.message,true);return false}finally{ops.busy=false;if(state.raw.length||Object.keys(state.signed).length)renderDetail();opsToolbar()}}
 function opsMatches(r){const attempts=$('df-attempts').value,comment=$('df-comment').value;return (!attempts||ops.loaded&&opsCount(r)===Number(attempts))&&(!comment||ops.loaded&&(comment==='yes')===!!opsGet(r).comentario.trim())}
-function opsCells(r){const m=opsGet(r),key=safe(opsKey(r)),disabled=opsAllowed(r)?'':'disabled';return ['i1','i2','i3'].map((k,i)=>`<td class="ops-check"><input type="checkbox" data-ops-attempt="${k}" data-ops-key="${key}" aria-label="Intento ${i+1} · ${safe(r.guia)}" ${m[k]?'checked':''} ${disabled}></td>`).join('')+`<td class="ops-comment"><textarea rows="2" maxlength="2000" data-ops-note="${key}" aria-label="Comentario ${safe(r.guia)}" ${disabled}>${safe(m.comentario)}</textarea><button type="button" class="btn outline" data-ops-save="${key}" ${disabled}>Guardar</button>${opsCount(r)===3?'<small>3 intentos registrados</small>':''}</td>`}
+function opsCells(r){const m=opsGet(r),key=safe(opsKey(r)),disabled=opsAllowed(r)?'':'disabled';return ['i1','i2','i3'].map((k,i)=>`<td class="ops-check"><input type="checkbox" data-ops-attempt="${k}" data-ops-key="${key}" aria-label="Intento ${i+1} · ${safe(r.guia)}" ${m[k]?'checked':''} ${disabled}></td>`).join('')+`<td class="ops-comment"><textarea rows="2" maxlength="2000" data-ops-note="${key}" aria-label="Comentario ${safe(r.guia)}" ${disabled}>${safe(m.comentario)}</textarea><button type="button" class="btn outline" data-ops-save="${key}" ${disabled}>Guardar</button><button type="button" class="btn outline" data-ops-catalog="${key}" ${disabled}>Catálogo</button>${opsCount(r)===3?'<small>3 intentos registrados</small>':''}</td>`}
 // Keep edits not yet saved during pagination, selection and filtering in memory only.
 const opsDrafts=new Map();
 function opsRestoreDrafts(){for(const el of $('detailRows').querySelectorAll('[data-ops-note]'))if(opsDrafts.has(el.dataset.opsNote))el.value=opsDrafts.get(el.dataset.opsNote)}
 function opsRows(){return [...new Map([...state.compiled,...signedAugmented()].map(r=>[opsKey(r),r])).values()]}
 async function opsSave(rows,patch){if(!access.canExecute)return opsStatus('Tu usuario solo tiene permiso Ver.',true);if(!ops.loaded||ops.busy||state.loading||sharedLoading)return;if(!rows.length)return opsStatus('Selecciona al menos una guía.',true);if(rows.some(r=>!ops.scope.has(opsKey(r))))return opsStatus('Hay guías fuera de la publicación autorizada. Publica Centro o retira esas guías de la selección.',true);ops.busy=true;opsToolbar();let done=0;try{for(let i=0;i<rows.length;i+=300){const batch=rows.slice(i,i+300);opsStatus(`Guardando ${done}/${rows.length} guías…`);const res=await opsRpc('guardar',{registros:batch.map(r=>({guia:r.guia,pdv:r.pdv,...patch}))});if(!Array.isArray(res.registros)||res.registros.length!==batch.length)throw Error('Supabase no confirmó todas las guías del lote.');for(const m of res.registros){ops.records.set(opsKey(m),m);if(Object.hasOwn(patch,'comentario'))opsDrafts.delete(opsKey(m))}done+=batch.length;await new Promise(r=>setTimeout(r,0))}opsStatus(`${fmt(done)} gestión(es) confirmada(s).`)}catch(e){opsStatus(`Confirmadas ${done}/${rows.length}. ${e.message} · Actualiza gestiones antes de reintentar.`,true);ops.loaded=false}finally{ops.busy=false;renderDetail();opsToolbar()}}
-function setupOps(){const refresh=()=>{state.page=0;renderDetail()};for(const id of ['df-attempts','df-comment'])$(id).onchange=refresh;$('df-reset').addEventListener('click',()=>{$('df-attempts').value='';$('df-comment').value='';refresh()});$('opsReload').onclick=()=>loadOps();$('detailRows').addEventListener('input',e=>{if(e.target.dataset.opsNote)opsDrafts.set(e.target.dataset.opsNote,e.target.value)});$('detailRows').addEventListener('change',e=>{const el=e.target;if(!el.dataset.opsAttempt)return;const r=opsRows().find(r=>opsKey(r)===el.dataset.opsKey);const value=el.checked;el.checked=!!(r&&opsGet(r)[el.dataset.opsAttempt]);if(r&&opsAllowed(r))opsSave([r],{[el.dataset.opsAttempt]:value})});$('detailRows').addEventListener('click',e=>{const b=e.target.closest('[data-ops-save]');if(!b)return;const r=opsRows().find(r=>opsKey(r)===b.dataset.opsSave),el=b.parentElement.querySelector('textarea');if(r&&opsAllowed(r))opsSave([r],{comentario:el.value.trim()})});const selected=()=>opsRows().filter(r=>state.selectedGuides.has(r.guia));$('opsApplyComment').onclick=()=>{const rows=selected(),text=$('opsComment').value.trim();if(rows.length&&confirm(`¿${text?'Reemplazar':'Borrar'} el comentario de ${rows.length} guías seleccionadas, incluso de otros filtros?`))opsSave(rows,{comentario:text})};for(const [id,value] of [['opsMark',true],['opsUnmark',false]])$(id).onclick=()=>{const rows=selected();if(rows.length&&confirm(`¿${value?'Marcar':'Desmarcar'} ${$('opsAttempt').selectedOptions[0].text} en ${rows.length} guías seleccionadas?`))opsSave(rows,{[$('opsAttempt').value]:value})};opsToolbar();}
+/* V1.11.6: exact attempt total and optional comment in one patch. */
+function buildBulkOpsPatch(text,attemptCount,clearComment){
+ const patch={};
+ if(clearComment)patch.comentario='';
+ else if(text.trim())patch.comentario=text.trim();
+ if(attemptCount!=='keep'){
+  if(!['0','1','2','3'].includes(attemptCount))throw Error('Selecciona una cantidad de intentos válida.');
+  const n=Number(attemptCount);patch.i1=n>=1;patch.i2=n>=2;patch.i3=n>=3;
+ }
+ return patch;
+}
+async function applyBulkOps(rows){
+ if(!access.canExecute||!ops.loaded||ops.busy||state.loading||sharedLoading)return;
+ if(!rows.length)return opsStatus('Selecciona al menos una guía.',true);
+ const count=$('opsAttemptCount').value,clear=$('opsClearComment').checked;
+ let patch;try{patch=buildBulkOpsPatch($('opsComment').value,count,clear)}catch(e){return opsStatus(e.message,true)}
+ if(!Object.keys(patch).length)return opsStatus('Escribe un comentario, marca Borrar comentario o elige un total de intentos.',true);
+ const actions=[];
+ if(Object.hasOwn(patch,'comentario'))actions.push(clear?'borrar el comentario':'reemplazar el comentario');
+ if(Object.hasOwn(patch,'i1'))actions.push(`establecer exactamente ${count} intento(s), reemplazando los checks actuales`);
+ if(!confirm(`¿Aplicar a ${fmt(rows.length)} guías seleccionadas (incluidas las de otros filtros): ${actions.join(' y ')}?`))return;
+ await opsSave(rows,patch);
+}
+function setupOps(){const refresh=()=>{state.page=0;renderDetail()};for(const id of ['df-attempts','df-comment'])$(id).onchange=refresh;$('df-reset').addEventListener('click',()=>{$('df-attempts').value='';$('df-comment').value='';refresh()});$('opsReload').onclick=()=>loadOps();$('detailRows').addEventListener('input',e=>{if(e.target.dataset.opsNote)opsDrafts.set(e.target.dataset.opsNote,e.target.value)});$('detailRows').addEventListener('change',e=>{const el=e.target;if(!el.dataset.opsAttempt)return;const r=opsRows().find(r=>opsKey(r)===el.dataset.opsKey);const value=el.checked;el.checked=!!(r&&opsGet(r)[el.dataset.opsAttempt]);if(r&&opsAllowed(r))opsSave([r],{[el.dataset.opsAttempt]:value})});$('detailRows').addEventListener('click',e=>{const b=e.target.closest('[data-ops-save]');if(!b)return;const r=opsRows().find(r=>opsKey(r)===b.dataset.opsSave),el=b.parentElement.querySelector('textarea');if(r&&opsAllowed(r))opsSave([r],{comentario:el.value.trim()})});const selected=()=>opsRows().filter(r=>state.selectedGuides.has(r.guia));$('opsClearComment').onchange=()=>opsToolbar();$('opsApplyComment').onclick=()=>applyBulkOps(selected());for(const [id,value] of [['opsMark',true],['opsUnmark',false]])$(id).onclick=()=>{const rows=selected();if(rows.length&&confirm(`¿${value?'Marcar':'Desmarcar'} ${$('opsAttempt').selectedOptions[0].text} en ${rows.length} guías seleccionadas?`))opsSave(rows,{[$('opsAttempt').value]:value})};opsToolbar();}
+/* V1.11.7: live, read-only shared catalog; selected labels are saved as existing comment text. */
+let opsCatalog={parents:[],options:[]}, catalogTarget=null, catalogLoading=false, catalogReady=false;
+function catalogStatus(text,error=false){$('opsCatalogStatus').textContent=text;$('opsCatalogStatus').classList.toggle('ops-error',error)}
+function catalogOptions(data){
+ if(!Array.isArray(data?.subcampos1)||!Array.isArray(data?.opciones))throw Error('Respuesta del catálogo no válida.');
+ const parents=[...new Set(data.subcampos1.filter(x=>typeof x==='string'&&x.trim()))];
+ const options=data.opciones.filter(x=>typeof x?.subcampo2==='string'&&x.subcampo2.trim()&&parents.includes(x.subcampo1));
+ return {parents,options};
+}
+function catalogFillChildren(){
+ const parent=$('opsCatalogParent').value,select=$('opsCatalogChild');
+ select.replaceChildren(new Option('Selecciona subtipo…',''));
+ for(const value of new Set(opsCatalog.options.filter(x=>x.subcampo1===parent).map(x=>x.subcampo2)))select.add(new Option(value,value));
+ select.disabled=!catalogReady||catalogLoading||!parent;
+ catalogUpdateButtons();
+}
+function catalogUpdateButtons(){const enabled=catalogReady&&!catalogLoading&&!!$('opsCatalogChild').value&&!!$('opsCatalogParent').value;$('opsCatalogUse').disabled=$('opsCatalogAppend').disabled=!enabled;}
+async function loadOpsCatalog(){
+ if(catalogLoading)return;
+ catalogLoading=true;catalogReady=false;$('opsCatalogReload').disabled=true;$('opsCatalogParent').disabled=true;$('opsCatalogChild').disabled=true;catalogUpdateButtons();catalogStatus('Consultando catálogo compartido…');
+ try{
+  if(!sharedClient)throw Error('El catálogo requiere conexión con Supabase.');
+  const {data,error}=await sharedClient.rpc('v16_cobertura_catalogo_comentarios');if(error)throw Error(error.message);
+  opsCatalog=catalogOptions(data);catalogReady=true;
+  const select=$('opsCatalogParent');select.replaceChildren(new Option('Selecciona tipo…',''));
+  for(const parent of opsCatalog.parents)select.add(new Option(parent,parent));
+  catalogStatus(`${fmt(opsCatalog.options.length)} subtipos activos. Elige un tipo y un subtipo.`);
+ }catch(e){opsCatalog={parents:[],options:[]};$('opsCatalogParent').replaceChildren(new Option('Catálogo no disponible',''));catalogStatus('No se pudo consultar el catálogo: '+e.message+'. Puedes seguir escribiendo comentarios manualmente.',true);}
+ finally{catalogLoading=false;$('opsCatalogReload').disabled=false;$('opsCatalogParent').disabled=!catalogReady;catalogFillChildren();}
+}
+function catalogComment(parent,child){return parent+' · '+child;}
+function applyCatalogComment(append){
+ if(!catalogTarget||!catalogReady||catalogLoading||!access.canExecute||ops.busy||state.loading||sharedLoading||!ops.loaded)return;
+ const parent=$('opsCatalogParent').value,child=$('opsCatalogChild').value;
+ if(!opsCatalog.options.some(x=>x.subcampo1===parent&&x.subcampo2===child))return;
+ let field,old='';
+ if(catalogTarget.bulk){if($('opsClearComment').checked||$('opsComment').disabled)return catalogStatus('Desmarca Borrar comentario para usar el catálogo.',true);field=$('opsComment');old=field.value;}
+ else{const r=opsRows().find(r=>opsKey(r)===catalogTarget.key);if(!r||!opsAllowed(r))return catalogStatus('La guía ya no está disponible para editar.',true);field=[...$('detailRows').querySelectorAll('[data-ops-note]')].find(x=>x.dataset.opsNote===catalogTarget.key);old=opsDrafts.get(catalogTarget.key)??opsGet(r).comentario;}
+ const label=catalogComment(parent,child),value=append&&old.trim()?old.trim()+'\n'+label:label;
+ if(value.length>2000)return catalogStatus('El comentario supera los 2000 caracteres.',true);
+ if(field)field.value=value;
+ if(!catalogTarget.bulk)opsDrafts.set(catalogTarget.key,value);
+ $('opsCatalogDialog').close();if(field?.isConnected)field.focus();
+}
+function setupOpsCatalog(){
+ const dialog=$('opsCatalogDialog');
+ const open=target=>{if(!access.canExecute||!ops.loaded||ops.busy||state.loading||sharedLoading)return;catalogTarget=target;$('opsCatalogTarget').textContent=target.bulk?'Comentario masivo':`Guía ${target.guia}`;dialog.showModal();loadOpsCatalog();};
+ $('opsBulkCatalog').onclick=()=>{if(!$('opsComment').disabled)open({bulk:true})};
+ $('opsCatalogParent').onchange=catalogFillChildren;$('opsCatalogChild').onchange=catalogUpdateButtons;
+ $('opsCatalogUse').onclick=()=>applyCatalogComment(false);$('opsCatalogAppend').onclick=()=>applyCatalogComment(true);
+ $('opsCatalogReload').onclick=loadOpsCatalog;$('opsCatalogClose').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{catalogTarget=null});
+ $('detailRows').addEventListener('click',async e=>{
+  const copy=e.target.closest('[data-guide-copy]');
+  if(copy&&access.canView){const guide=copy.dataset.guideCopy;let ok=false;try{ok=await putOnClipboard(guide)}catch(e){}$('detailCopyStatus').textContent=ok?'Guía copiada: '+guide:'No se pudo copiar. Revisa los permisos del navegador.';$('detailCopyStatus').classList.toggle('ops-error',!ok);return;}
+  const b=e.target.closest('[data-ops-catalog]');if(!b)return;const r=opsRows().find(r=>opsKey(r)===b.dataset.opsCatalog);if(r&&opsAllowed(r))open({bulk:false,key:opsKey(r),guia:r.guia});
+ });
+}
+
 const opsExcelCols=[['INTENTO 1',12],['INTENTO 2',12],['INTENTO 3',12],['TOTAL INTENTOS',16],['COMENTARIO DE GESTIÓN',48],['ACTUALIZADO EN (UTC)',27],['USUARIO GESTIÓN',38]];
 function opsExcel(r){if(!ops.scope.has(opsKey(r)))return ['','','',null,'','',''];const m=opsGet(r);return [m.i1?'SÍ':'NO',m.i2?'SÍ':'NO',m.i3?'SÍ':'NO',opsCount(r),excelText(m.comentario),excelText(m.actualizado_en),excelText(m.usuario)]}
 async function opsBeforeExport(){if(ops.busy)return false;if(opsDrafts.size&&!confirm('Hay comentarios escritos sin guardar. ¿Descargar únicamente las gestiones confirmadas?'))return false;if(!await loadOps()){message('No se pudo consultar las gestiones; se canceló el Excel para evitar datos incompletos.',true);return false}return true}
@@ -142,7 +224,7 @@ async function publishSharedData(){
 }
 async function init(){
  if(!(await auth())){$('authGate').classList.remove('hidden');return}
- $('mainApp').classList.remove('hidden');$('sessionStatus').classList.remove('neutral');setup();setupExtra();setupDetailFilters();setupBulkQr();setupOps();setupCaptureTools();applyReadOnly();sharedLoading=true;refreshSignedControls();
+ $('mainApp').classList.remove('hidden');$('sessionStatus').classList.remove('neutral');setup();setupExtra();setupDetailFilters();setupBulkQr();setupOps();setupOpsCatalog();setupCaptureTools();applyReadOnly();sharedLoading=true;refreshSignedControls();
  if($('btnPublishShared')){$('btnPublishShared').hidden=!access.isAdmin;$('btnPublishShared').onclick=publishSharedData}
  if($('btnLoadShared'))$('btnLoadShared').onclick=async()=>{if(state.loading||sharedLoading||ops.busy)return;if((state.raw.length||personalSignedFiles.length)&&!confirm(isPersonalOperator()?'¿Consultar nuevamente la base compartida? Se quitará tu cruce temporal si la consulta se completa.':'¿Abrir la última base compartida y reemplazar la vista local actual?'))return;sharedLoading=true;refreshSignedControls();try{const ok=await loadSharedData();if(!ok)message('No hay publicación disponible. No se modificó la vista anterior.',true)}catch(e){message('No se pudo leer la base compartida: '+e.message,true)}finally{sharedLoading=false;refreshSignedControls();await loadOps()}};
  try{
@@ -358,7 +440,7 @@ function renderDetail(rows){
  const x=filteredDetailRows(),pp=100,totalPages=Math.max(1,Math.ceil(x.length/pp));
  state.page=Math.max(0,Math.min(state.page,totalPages-1));
  const visible=x.slice(state.page*pp,(state.page+1)*pp);
- $('detailRows').innerHTML=visible.map(r=>`<tr class="${r.esDevolucion?'fila-devolucion':''} ${state.selectedGuides.has(r.guia)?'guia-selected':''} ${opsCount(r)===3?'ops-three':''}"><td class="guide-selection-cell"><input type="checkbox" data-select-guia="${safe(r.guia)}" aria-label="Seleccionar guía ${safe(r.guia)}" ${state.selectedGuides.has(r.guia)?'checked':''}></td><td>${safe(r.guia)}</td><td><button type="button" class="btn outline guide-qr-btn" data-guide-qr="${safe(r.guia)}" aria-label="Ver QR de ${safe(r.guia)}">Ver QR</button></td><td>${safe(r.pdv)}</td><td>${safe(r.department)}</td><td>${safe(r.province)}</td><td>${safe(r.district)}</td><td>${safe(r.descarga)}</td><td>${safe(r.esFirmado?r.firma:(r.firma||''))}</td><td>${r.esFirmado?'–':num(r.horas,2)}</td><td>${r.esFirmado?'FIRMADO':r.esDevolucion?'No aplica':safe(C.LABELS[r.band])}</td><td>${r.esFirmado?'–':r.esDevolucion?'–':r.pago+'%'}</td><td class="devolucion-num">${r.esDevolucion?'1':'–'}</td><td>${safe(r.devolver||'')}</td><td>${safe(r.origenPct)}</td><td>${safe(r.fuente)}</td>${opsCells(r)}</tr>`).join('')||'<tr><td colspan="20" class="empty">No hay guías para esta selección.</td></tr>';
+ $('detailRows').innerHTML=visible.map(r=>`<tr class="${r.esDevolucion?'fila-devolucion':''} ${state.selectedGuides.has(r.guia)?'guia-selected':''} ${opsCount(r)===3?'ops-three':''}"><td class="guide-selection-cell"><input type="checkbox" data-select-guia="${safe(r.guia)}" aria-label="Seleccionar guía ${safe(r.guia)}" ${state.selectedGuides.has(r.guia)?'checked':''}></td><td>${safe(r.guia)}</td><td><div class="guide-inline-actions"><button type="button" class="btn outline guide-qr-btn" data-guide-qr="${safe(r.guia)}" title="Ver QR" aria-label="Ver QR de ${safe(r.guia)}">QR</button><button type="button" class="btn outline guide-copy-one" data-guide-copy="${safe(r.guia)}" title="Copiar número de guía" aria-label="Copiar número de guía ${safe(r.guia)}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></div></td><td>${safe(r.pdv)}</td><td>${safe(r.department)}</td><td>${safe(r.province)}</td><td>${safe(r.district)}</td><td>${safe(r.descarga)}</td><td>${safe(r.esFirmado?r.firma:(r.firma||''))}</td><td>${r.esFirmado?'–':num(r.horas,2)}</td><td>${r.esFirmado?'FIRMADO':r.esDevolucion?'No aplica':safe(C.LABELS[r.band])}</td><td>${r.esFirmado?'–':r.esDevolucion?'–':r.pago+'%'}</td><td class="devolucion-num">${r.esDevolucion?'1':'–'}</td><td>${safe(r.devolver||'')}</td><td>${safe(r.origenPct)}</td><td>${safe(r.fuente)}</td>${opsCells(r)}</tr>`).join('')||'<tr><td colspan="20" class="empty">No hay guías para esta selección.</td></tr>';
  $('pageInfo').textContent=`${state.page+1}/${totalPages}`;
  const d=C.stats(x.filter(r=>!r.esFirmado));$('detailInfo').textContent=state.drill.signed?`${fmt(x.length)} guías firmadas confirmadas (Exportación)`:`${fmt(x.length)} registros · ${fmt(d.n)} guías para el promedio · ${fmt(d.devoluciones)} devoluciones`;
  $('prevPage').disabled=state.page===0;$('nextPage').disabled=state.page>=totalPages-1;

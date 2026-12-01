@@ -158,7 +158,7 @@ async function loadPeriodInternal({skipRemote=false}={}){
  for(const id of ['fDept','fProv','fDist','fSearch','fEstado',...summaryFilterIds])$(id).value='';
  $('pdvGroupFilter').value='';
  await updateAvailablePeriods();await calculate();
- setStatus(src?`Borrador local: ${src.file||'archivo'} · ${src.uploadedAt||''}`:`Sin archivo local para ${p}. Importa MODULADOR.xlsx.`);
+ setStatus(src?`Borrador local: ${src.file||'archivo'} · ${src.uploadedAt||''}`:`Sin archivo local para ${p}. Importa un Excel de guías.`);
  $('srcBadge').textContent=src?`${fnum(rows.length,0)} guías · ${src.stats?.duplicates||0} duplicadas omitidas · ${src.stats?.high||0} >720 h`:'Sin registros';
  rememberWorkingState();syncStatus('Configuración de '+p+' recuperada de Supabase');
 }
@@ -181,7 +181,7 @@ async function refreshApprovedIncidents({recalculate=true}={}){
 async function importIncidenceDates(file){
  if(!Cloud.admin()||!file)return;
  const period=selectedPeriod(),src=await get('dataset',period);
- if(!src?.rows?.length){notify('Primero importa MODULADOR.xlsx en el periodo.',true);return;}
+ if(!src?.rows?.length){notify('Primero importa un Excel de guías en el periodo.',true);return;}
  if(!window.XLSX)throw Error('No se pudo cargar XLSX');
  const workbook=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
  const sheet=workbook.Sheets[workbook.SheetNames[0]];const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:true});
@@ -847,13 +847,38 @@ async function openPeriodImport(files=null){
  }catch(_){/* not essential to import */}
 }
 function finishPeriodDialog(){if(importing)return;periodImportFiles=[];$('fileInput').value='';if($('periodImportDialog').open)$('periodImportDialog').close();}
+// Accept the new liquidation workbook without changing the legacy billing motor.
+function billingSheetName(book){
+ const name=book.SheetNames.find(n=>M.norm(n).replace(/[^A-Z0-9]/g,'')==='GUIADETALLADA');
+ return {name:name||book.SheetNames[0],detailed:!!name};
+}
+function parseDetailedBillingMatrix(matrix,period){
+ const key=v=>M.norm(v).replace(/[^A-Z0-9]/g,'');
+ const headAt=matrix.findIndex(r=>Array.isArray(r)&&r.some(v=>['WAYBILLNO','GUIA','NUMERODEGUIA'].includes(key(v))));
+ if(headAt<0)throw Error('GUIA DETALLADA: no se encontró el encabezado de guía.');
+ const head=matrix[headAt],keys=head.map(key),find=(...names)=>names.map(n=>keys.indexOf(n)).find(i=>i>=0)??-1;
+ const cols={guia:find('WAYBILLNO','GUIA','NUMERODEGUIA'),dept:find('RECEIVERPROVINCENAME','DEPARTAMENTO'),prov:find('RECEIVERCITYNAME','PROVINCIA'),dist:find('RECEIVERAREANAME','DISTRITO'),pdv:find('SIGNNETWORKNAME','PDV'),start:head.findIndex(v=>String(v??'').trim()==='末端派送起点'||['INICIOREPARTO','FECHAHORARECEPCION'].includes(key(v))),end:find('SIGNTIME','FECHAHORAENTREGA','FECHAHORAFIRMA')};
+ const missing=Object.keys(cols).filter(k=>cols[k]<0);if(missing.length)throw Error('GUIA DETALLADA: faltan columnas obligatorias: '+missing.join(', '));
+ const core=window.IncidenciasCore;if(!core?.limaMoment)throw Error('No se cargó el lector de fechas de incidencias.');
+ const normalized=[['GUIA','DEPARTAMENTO','PROVINCIA','DISTRITO','PDV','HORAS','FECHA','FECHA_HORA_RECEPCION','FECHA_HORA_ENTREGA']];
+ for(const row of matrix.slice(headAt+1)){
+  if(!Array.isArray(row)||row.every(v=>v==null||v===''))continue;
+  const start=core.limaMoment(row[cols.start]),end=core.limaMoment(row[cols.end]);
+  const hours=start&&end?(Date.parse(end)-Date.parse(start))/3600000:null;
+  // Calendar date in Peru, not the UTC date of an evening signature.
+  const date=end?new Date(Date.parse(end)-5*3600000).toISOString().slice(0,10):'';
+  normalized.push([row[cols.guia],row[cols.dept],row[cols.prov],row[cols.dist],row[cols.pdv],hours,date,start,end]);
+ }
+ const parsed=M.parseMatrix(normalized,period);return {...parsed,headers:head};
+}
 async function parseBillingFiles(files,period){
  if(!window.XLSX)throw Error('No se cargó el lector Excel.');const parts=[];
  for(let n=0;n<files.length;n++){
   const file=files[n];periodDialogStatus(`Leyendo ${n+1}/${files.length}: ${file.name}`);await new Promise(r=>setTimeout(r,20));
-  try{const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,raw:true}),sh=book.Sheets[book.SheetNames[0]];
-   if(!sh)throw Error('No se encontró la primera hoja de Excel.');
-   const parsed=M.parseMatrix(window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}),period);
+  try{const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,raw:true}),{name,detailed}=billingSheetName(book),sh=book.Sheets[name];
+   if(!sh)throw Error('No se encontró la hoja de Excel.');
+   const matrix=window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''});
+   const parsed=detailed?parseDetailedBillingMatrix(matrix,period):M.parseMatrix(matrix,period);
    parts.push({...parsed,file:file.name});
   }catch(e){throw Error(file.name+': '+e.message);}
  }
@@ -1088,7 +1113,7 @@ async function closePeriod(){
 La publicación comparte datos SOLO con usuarios y PDV autorizados. Un cierre finalizado no se puede modificar.`))return;
  const payload={period:selectedPeriod(),config:structuredClone({...config,period:selectedPeriod(),refPeriod:$('refPeriod').value}),
   stats:structuredClone(sourceStats||{}),summary:result.summary.map(g=>({...g,revisionOk:!!approvalFor(g),revisionPor:approvalFor(g)?.aprobado_por||null,revisionEn:approvalFor(g)?.aprobado_en||null})),details:result.details,
-  totals:structuredClone(total),source:'Excel local MODULADOR'};
+  totals:structuredClone(total),source:'Excel local de guías'};
  $('btnClose').disabled=true;
  try{
   setStatus('Publicando cierre en Supabase…');

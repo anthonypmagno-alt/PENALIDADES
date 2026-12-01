@@ -3,7 +3,7 @@
 (function(root){'use strict';
  const KEY='facturacion_pdv_idioma';
  const translations={
-  "Tarifas, tiempos y liquidaciones · V3.3 · cargas por periodo":["Rates, delivery times and settlements · V3.3 · period imports", "费率、时效与结算 · V3.3 · 按账期导入"],
+  "Tarifas, tiempos y liquidaciones · V3.4 · cargas por periodo":["Rates, delivery times and settlements · V3.4 · period imports", "费率、时效与结算 · V3.4 · 按账期导入"],
   "＋ Cargar Excel por periodo":["＋ Import Excel by period", "＋ 按账期导入Excel"],
   "Asignar periodo a carga existente":["Assign period to existing upload", "为现有数据分配账期"],
   "Guardar carga por periodo":["Save upload by period", "按账期保存数据"],
@@ -95,7 +95,7 @@
   'Contraseña':['Password','密码'],
   'Ingresar a Facturación':['Open Billing','进入结算'],
   'Liquidación operativa':['Operational settlement','运营结算'],
-  'Importa MODULADOR.xlsx, establece los tiempos por distrito y PDV, configura las tarifas y calcula el pago por guía.':['Import MODULADOR.xlsx, set delivery times by district and PDV, configure rates and calculate each waybill payout.','导入 MODULADOR.xlsx，按地区和PDV设置时效、配置费率并计算每票运单费用。'],
+  'Importa Excel con GUIA DETALLADA o MODULADOR, establece los tiempos por distrito y PDV, configura las tarifas y calcula el pago por guía.':['Import Excel with GUIA DETALLADA or MODULADOR, set delivery times by district and PDV, configure rates and calculate each waybill payout.','导入包含 GUIA DETALLADA 或 MODULADOR 的 Excel，按地区和PDV设置时效、配置费率并计算每票运单费用。'],
   'Periodo de facturación':['Billing period','结算期间'],
   '＋ Cargar Excel local':['＋ Import Excel','＋ 导入Excel'],
   '⬇ Excel · selección':['⬇ Excel · selection','⬇ 导出所选Excel'],

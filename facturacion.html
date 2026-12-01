@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Facturación PDV · Liquidaciones multiusuario</title>
-<link rel="stylesheet" href="facturacion.css?v=20261201-periodos-v33">
+<link rel="stylesheet" href="facturacion.css?v=20261201-guia-detallada-v34">
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -11,11 +11,11 @@
 <script defer src="motor-facturacion.js"></script>
 <script defer src="facturacion-cloud.js"></script>
 <script defer src="facturacion-borradores-cloud.js"></script>
-<script defer src="facturacion-i18n.js?v=20261201-periodos-v33"></script>
+<script defer src="facturacion-i18n.js?v=20261201-guia-detallada-v34"></script>
 <script defer src="facturacion-tarifas-masivas.js"></script>
-<script defer src="facturacion.js?v=20261201-periodos-v33"></script>
+<script defer src="facturacion.js?v=20261201-guia-detallada-v34"></script>
 </head><body>
-<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.3 · cargas por periodo</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
+<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.4 · cargas por periodo</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
 <section id="authPanel" class="auth-layout">
  <form id="authForm" class="panel auth-card">
   <h2>Iniciar sesión</h2><p>Utiliza el mismo usuario y contraseña que en Gestión de Guías.</p>
@@ -27,7 +27,7 @@
 </section>
 <main class="layout" id="appRoot" hidden>
 <section class="panel hero" data-admin-only>
- <div class="hero-left"><h2>Liquidación operativa</h2><p>Importa MODULADOR.xlsx, establece los tiempos por distrito y PDV, configura las tarifas y calcula el pago por guía.</p></div>
+ <div class="hero-left"><h2>Liquidación operativa</h2><p>Importa Excel con GUIA DETALLADA o MODULADOR, establece los tiempos por distrito y PDV, configura las tarifas y calcula el pago por guía.</p></div>
  <div class="hero-actions"><label class="field"><span>Periodo de facturación</span><input type="month" id="period"></label><label class="upload"><input id="fileInput" type="file" multiple accept=".xlsx,.xls,.csv"><span>＋ Cargar Excel por periodo</span></label><button type="button" id="btnAssignPeriod" class="quiet">Asignar periodo a carga existente</button><button class="primary" id="btnExport">⬇ Excel · selección</button><button type="button" class="quiet" id="btnZipPDVs">⬇ ZIP · PDV filtrados</button></div>
  <div class="hero-status"><span id="importStatus" role="status">Sin fuente cargada para el periodo.</span><span id="srcBadge" class="subdued">Sin registros</span><span id="syncBadge" class="subdued" role="status">Configuración: pendiente de cargar</span></div>
 <div class="action-row" data-admin-only style="align-items:center;flex-wrap:wrap">
@@ -145,7 +145,7 @@
  </form><small>Los roles PDV y Encargado solo consultan liquidaciones finalizadas de sus PDV asignados. Únicamente Administrador puede cambiar tarifas, tiempos y publicar cierres.</small></div>
  <div class="table-wrap"><table><thead><tr><th>UID</th><th>Rol</th><th>PDV autorizados</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="membersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div>
 </section>
-<footer>Facturación PDV V3.3 · Supabase Auth y RLS · Borradores y cierres en Supabase; copia local en IndexedDB.</footer>
+<footer>Facturación PDV V3.4 · Supabase Auth y RLS · Borradores y cierres en Supabase; copia local en IndexedDB.</footer>
 </main>
 <dialog id="periodImportDialog" aria-labelledby="periodImportTitle">
  <form id="periodImportForm">

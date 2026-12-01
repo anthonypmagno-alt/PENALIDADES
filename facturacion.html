@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Facturación PDV · Liquidaciones multiusuario</title>
-<link rel="stylesheet" href="facturacion.css?v=20261128-export-v32">
+<link rel="stylesheet" href="facturacion.css?v=20261201-periodos-v33">
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -11,11 +11,11 @@
 <script defer src="motor-facturacion.js"></script>
 <script defer src="facturacion-cloud.js"></script>
 <script defer src="facturacion-borradores-cloud.js"></script>
-<script defer src="facturacion-i18n.js?v=20261128-export-v32"></script>
+<script defer src="facturacion-i18n.js?v=20261201-periodos-v33"></script>
 <script defer src="facturacion-tarifas-masivas.js"></script>
-<script defer src="facturacion.js?v=20261128-export-v32"></script>
+<script defer src="facturacion.js?v=20261201-periodos-v33"></script>
 </head><body>
-<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.2 · exportaciones con formato</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
+<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.3 · cargas por periodo</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
 <section id="authPanel" class="auth-layout">
  <form id="authForm" class="panel auth-card">
   <h2>Iniciar sesión</h2><p>Utiliza el mismo usuario y contraseña que en Gestión de Guías.</p>
@@ -28,7 +28,7 @@
 <main class="layout" id="appRoot" hidden>
 <section class="panel hero" data-admin-only>
  <div class="hero-left"><h2>Liquidación operativa</h2><p>Importa MODULADOR.xlsx, establece los tiempos por distrito y PDV, configura las tarifas y calcula el pago por guía.</p></div>
- <div class="hero-actions"><label class="field"><span>Periodo de facturación</span><input type="month" id="period"></label><label class="upload"><input id="fileInput" type="file" accept=".xlsx,.xls,.csv"><span>＋ Cargar Excel local</span></label><button class="primary" id="btnExport">⬇ Excel · selección</button><button type="button" class="quiet" id="btnZipPDVs">⬇ ZIP · PDV filtrados</button></div>
+ <div class="hero-actions"><label class="field"><span>Periodo de facturación</span><input type="month" id="period"></label><label class="upload"><input id="fileInput" type="file" multiple accept=".xlsx,.xls,.csv"><span>＋ Cargar Excel por periodo</span></label><button type="button" id="btnAssignPeriod" class="quiet">Asignar periodo a carga existente</button><button class="primary" id="btnExport">⬇ Excel · selección</button><button type="button" class="quiet" id="btnZipPDVs">⬇ ZIP · PDV filtrados</button></div>
  <div class="hero-status"><span id="importStatus" role="status">Sin fuente cargada para el periodo.</span><span id="srcBadge" class="subdued">Sin registros</span><span id="syncBadge" class="subdued" role="status">Configuración: pendiente de cargar</span></div>
 <div class="action-row" data-admin-only style="align-items:center;flex-wrap:wrap">
  <label class="upload quiet small-upload" title="Excel con GUIA, FECHA_HORA_RECEPCION y FECHA_HORA_ENTREGA">📅 Importar fechas de recepción–entrega
@@ -145,8 +145,26 @@
  </form><small>Los roles PDV y Encargado solo consultan liquidaciones finalizadas de sus PDV asignados. Únicamente Administrador puede cambiar tarifas, tiempos y publicar cierres.</small></div>
  <div class="table-wrap"><table><thead><tr><th>UID</th><th>Rol</th><th>PDV autorizados</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="membersBody"><tr><td colspan="5">Cargando…</td></tr></tbody></table></div>
 </section>
-<footer>Facturación PDV V3.1 · Supabase Auth y RLS · Borradores y cierres en Supabase; copia local en IndexedDB.</footer>
+<footer>Facturación PDV V3.3 · Supabase Auth y RLS · Borradores y cierres en Supabase; copia local en IndexedDB.</footer>
 </main>
+<dialog id="periodImportDialog" aria-labelledby="periodImportTitle">
+ <form id="periodImportForm">
+  <div class="dialog-head"><div><h2 id="periodImportTitle">Guardar carga por periodo</h2><p id="periodImportDesc">Selecciona el periodo de facturación antes de guardar.</p></div></div>
+  <div class="period-import-fields">
+   <label class="field" id="periodSourceField" hidden><span>Periodo de origen</span><input type="month" id="periodSource"></label>
+   <label class="field"><span>Periodo de destino</span><input type="month" id="periodDestination" required></label>
+   <label class="field"><span>Si ya existe una carga en el destino</span><select id="periodImportMode"><option value="append">Complementar sin duplicar guías</option><option value="replace">Reemplazar carga del destino</option></select></label>
+  </div>
+  <div id="periodImportFiles" class="period-import-files" hidden></div>
+  <div id="periodAvailable" class="period-import-info"></div>
+  <label id="periodOnlyDatesField" class="period-import-check"><input id="periodOnlyDates" type="checkbox"> <span>Solo guías cuya fecha de reparto corresponde al periodo (incluye guías sin fecha)</span></label>
+  <p class="period-import-info" id="periodImportNote">Por defecto se conservan las fechas reales de reparto y todas las guías válidas. El periodo es una asignación de facturación.</p>
+  <p class="period-import-info">Se guardará un borrador local y se intentará sincronizar con Supabase. Los cierres finalizados y la configuración del periodo no se modifican.</p>
+  <p id="periodImportStatus" role="status" class="small-warning"></p>
+  <div class="dialog-actions"><button id="periodImportCancel" type="button" class="quiet">Cancelar</button><button id="periodImportConfirm" type="submit" class="primary">Guardar en periodo</button></div>
+ </form>
+</dialog>
+
 <dialog id="timeDialog"><form method="dialog" id="timeForm"><div class="dialog-head"><div><h2>Configurar tiempos del PDV</h2><p id="timeIdentity"></p></div><button class="quiet" value="cancel" formnovalidate>✕</button></div><div class="form-grid"><label class="field"><span>Consolidación (h)</span><input id="tConsolidacion" type="number" min="0" step="0.01" placeholder="En blanco = sin asignar"></label><label class="field"><span>Retraslado (h)</span><input id="tRetraslado" type="number" min="0" step="0.01"></label><label class="field"><span>Tiempo adicional (h)</span><input id="tAdicional" type="number" min="0" step="0.01"></label><label class="field"><span>Tiempo necesario de despacho (h)</span><input id="tNecesario" type="number" min="0" step="0.01"></label><label class="field full"><span>Referencia manual (si los cuatro componentes están vacíos)</span><input id="tManual" type="number" min="0" step="0.01" placeholder="Opcional"></label><label class="field full"><span>Observaciones</span><textarea id="tObs" rows="3" maxlength="1000"></textarea></label></div><p id="timeSaveStatus" role="status" aria-live="polite" class="subdued"></p><div class="dialog-actions"><button value="cancel" class="quiet" formnovalidate>Cancelar</button><button value="save" class="primary">Guardar tiempos</button></div></form></dialog>
 <dialog id="bulkTimeDialog" class="bulk-config-dialog"><form method="dialog" id="bulkTimeForm">
   <div class="dialog-head"><div><h2>Configurar tiempos en varias filas</h2><p id="bulkTimeIdentity">0 filas seleccionadas</p></div><button class="quiet" type="submit" value="cancel" formnovalidate aria-label="Cerrar">✕</button></div>

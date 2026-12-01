@@ -3,6 +3,23 @@
 (function(root){'use strict';
  const KEY='facturacion_pdv_idioma';
  const translations={
+  "Tarifas, tiempos y liquidaciones · V3.3 · cargas por periodo":["Rates, delivery times and settlements · V3.3 · period imports", "费率、时效与结算 · V3.3 · 按账期导入"],
+  "＋ Cargar Excel por periodo":["＋ Import Excel by period", "＋ 按账期导入Excel"],
+  "Asignar periodo a carga existente":["Assign period to existing upload", "为现有数据分配账期"],
+  "Guardar carga por periodo":["Save upload by period", "按账期保存数据"],
+  "Selecciona el periodo de facturación antes de guardar.":["Choose the billing period before saving.", "保存前请选择账期。"],
+  "Elige el periodo de origen y el nuevo periodo.":["Choose the source and new billing period.", "选择原账期和新账期。"],
+  "Periodo de origen":["Source period", "原账期"],
+  "Periodo de destino":["Destination period", "目标账期"],
+  "Si ya existe una carga en el destino":["If the destination already has data", "目标账期已有数据时"],
+  "Complementar sin duplicar guías":["Append without duplicate waybills", "追加并去除重复运单"],
+  "Reemplazar carga del destino":["Replace destination data", "替换目标账期数据"],
+  "Solo guías cuya fecha de reparto corresponde al periodo (incluye guías sin fecha)":["Only waybills with delivery dates in the period (includes undated waybills)", "仅包含配送日期属于该账期的运单（含无日期运单）"],
+  "Por defecto se conservan las fechas reales de reparto y todas las guías válidas. El periodo es una asignación de facturación.":["Actual delivery dates and all valid waybills are retained by default. The period is a billing assignment.", "默认保留实际配送日期和所有有效运单。账期为结算归属。"],
+  "Se copiarán las guías al periodo de destino. El borrador de origen se conserva como respaldo; no se trasladan tarifas, tiempos ni revisiones.":["Waybills are copied to the destination. The original draft is retained as a backup; rates, times and reviews are not transferred.", "运单将复制到目标账期。原草稿保留为备份；费率、时效和审核不迁移。"],
+  "Se guardará un borrador local y se intentará sincronizar con Supabase. Los cierres finalizados y la configuración del periodo no se modifican.":["A local draft is saved and synchronization with Supabase is attempted. Finalized settlements and period settings are unchanged.", "保存本地草稿并尝试同步到Supabase。已完成结算和账期配置保持不变。"],
+  "Guardar en periodo":["Save to period", "保存到账期"],
+
   'Tarifas, tiempos y liquidaciones · V3.2 · exportaciones con formato':['Rates, delivery times and settlements · V3.2 · formatted exports','费率、时效与结算 · V3.2 · 格式化导出'],
   '⬇ ZIP · PDV filtrados':['⬇ ZIP · filtered PDVs','⬇ ZIP · 筛选后的PDV'],
   'Alcance de agrupaciones':['Group export scope','分组导出范围'],

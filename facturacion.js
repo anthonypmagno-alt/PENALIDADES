@@ -63,18 +63,19 @@ async function restoreCloudDraft({automatic=false}={}){
   await put('dataset',clean);draftStatus('Borrador recuperado v'+current.version+' · '+clean.rows.length+' guías');
   notify('Borrador recuperado desde Supabase: '+clean.rows.length+' guías.');
   await loadPeriod({skipRemote:true});
- }catch(e){draftStatus('No se recuperó: '+e.message,true);notify('Recuperación Supabase: '+e.message,true);console.error(e);}
+ }catch(e){draftStatus('No se recuperó: '+e.message,true);notify('Recuperación Supabase: '+e.message,true);console.error(e);return false;}
  finally{cloudDraftBusy=false;freezeDraftButtons(false);}
 }
-async function saveCloudDraft({automatic=false}={}){
- if(!Cloud.admin()||cloudDraftBusy)return;
+async function saveCloudDraft({automatic=false,expectedOverride=null}={}){
+ if(!Cloud.admin()||cloudDraftBusy)return false;
  const p=selectedPeriod(),src=await get('dataset',p);
  if(!src?.rows?.length){if(!automatic)notify('No hay guías para guardar en '+p,true);return;}
  cloudDraftBusy=true;freezeDraftButtons(true);
  try{
   draftStatus('Comprobando versión remota…');
   const server=await Drafts.meta(p);cloudMeta=server;
-  const expected=src.remoteVersion||0;
+  const expected=expectedOverride??(src.remoteVersion||0);
+  if(expectedOverride!==null&&(server?.version||0)!==expectedOverride)throw Error('El borrador remoto cambió durante la operación. La copia local se conserva; revisa Supabase antes de volver a guardar.');
   // No reemplazar silenciosamente un cambio remoto: bloqueo optimista.
   if(server&&expected&&server.version!==expected)throw Error('Otra persona guardó la versión v'+server.version+'; recupera el borrador o revisa las diferencias antes de guardar.');
   if(server&&!expected){
@@ -86,7 +87,7 @@ async function saveCloudDraft({automatic=false}={}){
   const now=await get('dataset',p);
   if(now&&now.rows?.length===src.rows.length&&now.file===src.file&&now.uploadedAt===src.uploadedAt&&now.sourceId===src.sourceId){
     await put('dataset',{...now,remoteVersion:saved.version,remotePath:saved.objeto});
-  }else{draftStatus('Se guardó la versión anterior, pero el borrador local cambió durante la subida. Vuelve a guardar.',true);}
+  }else{draftStatus('Se guardó la versión anterior, pero el borrador local cambió durante la subida. Vuelve a guardar.',true);return false;}
   draftStatus('Guardado en Supabase · v'+saved.version+' · '+saved.filas+' guías');
   syncStatus('Borrador de '+p+' guardado en Supabase v'+saved.version);
   notify('Borrador guardado en Supabase ('+saved.filas+' guías).');
@@ -97,7 +98,8 @@ async function saveCloudDraft({automatic=false}={}){
       await Cloud.create().storage.from('facturacion-borradores').remove([server.objeto]);
     }}catch(e){console.warn('Archivo de borrador anterior no eliminado',e);}
   }
- }catch(e){draftStatus('No se guardó: '+e.message,true);syncStatus('Borrador local sin sincronizar',true);notify('Error borrador remoto: '+e.message,true);console.error(e);}
+  return true;
+ }catch(e){draftStatus('No se guardó: '+e.message,true);syncStatus('Borrador local sin sincronizar',true);notify('Error borrador remoto: '+e.message,true);console.error(e);return false;}
  finally{cloudDraftBusy=false;freezeDraftButtons(false);}
 }
 
@@ -114,7 +116,12 @@ async function updateAvailablePeriods(){
  $('refPeriod').innerHTML=opts.map(p=>`<option value="${safe(p)}">${safe(p)}${p===current?' · periodo actual':''}${p===previous&&p!==current?' · referencia guardada':''}</option>`).join('');
  $('refPeriod').value=opts.includes(previous)?previous:current;
 }
-async function loadPeriod({skipRemote=false}={}){
+let periodLoading=0;
+async function loadPeriod(options={}){
+ periodLoading++; $('period').disabled=true;
+ try{return await loadPeriodInternal(options);}finally{periodLoading--;if(!periodLoading&&!importing)$('period').disabled=false;}
+}
+async function loadPeriodInternal({skipRemote=false}={}){
  if(!Cloud.profile())return;
  const p=selectedPeriod();
  syncStatus('Cargando configuración de '+p+' desde Supabase…');
@@ -817,25 +824,110 @@ async function saveDialog(e,id,callback,statusId){
  catch(err){status.classList.add('is-error');status.textContent='No se guardó: '+err.message;syncStatus('Error de guardado: '+err.message,true);notify('Error de guardado: '+err.message,true);console.error(err);}
  finally{btn.disabled=false;}
 }
-async function importFile(file){if(!Cloud.admin())return notify('Solo un administrador puede importar borradores.',true);if(!file||importing)return;const maxBytes=80*1024*1024;if(file.size>maxBytes){notify('Excel superior a 80 MB; divide en varios archivos.',true);return;}if(rows.length&&!confirm(`¿Reemplazar las ${rows.length.toLocaleString('es-PE')} guías del periodo ${selectedPeriod()}? Las liquidaciones finalizadas no se borrarán.`))return;
- importing=true;$('btnClose').disabled=true;setStatus(`Leyendo ${file.name}…`);await new Promise(r=>setTimeout(r,60));try{if(!window.XLSX)throw Error('No se cargó el lector Excel. Verifica el acceso a cdn.jsdelivr.net e intenta de nuevo.');
-  const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,raw:true});const sh=book.Sheets[book.SheetNames[0]];if(!sh)throw Error('No se encontró la primera hoja de Excel.');setStatus('Analizando filas y validando columnas…');await new Promise(r=>setTimeout(r,20));const matrix=window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''});const parsed=M.parseMatrix(matrix,selectedPeriod());
-  const sortedMonths=Object.entries(parsed.stats.months||{}).sort((a,b)=>b[1]-a[1]);let destPeriod=selectedPeriod();
-  if(sortedMonths.length){const [mainMonth,mainCount]=sortedMonths[0];if(mainMonth!==destPeriod&&mainCount/parsed.stats.valid>=0.7){const yes=confirm(`Detecté ${mainCount.toLocaleString('es-PE')} guías con fecha de reparto en ${mainMonth}, pero el periodo seleccionado es ${destPeriod}.\n\n¿Deseas utilizar ${mainMonth} como periodo de facturación? (Recomendado para evitar asignar guías al mes incorrecto).`);if(yes){destPeriod=mainMonth;$('period').value=destPeriod;}}if(sortedMonths.length>1)notify('Atención: el archivo contiene reparto de varios meses. Comprueba el periodo antes de liquidar.',true);}
-  if(destPeriod!==selectedPeriod())throw Error('No se pudo establecer el periodo detectado');
-  const countBefore=parsed.rows.length;
-  parsed.rows=parsed.rows.filter(r=>!/^\d{4}-\d{2}/.test(r.fecha)||r.fecha.slice(0,7)===destPeriod);
-  parsed.stats.excludedOtherMonths=countBefore-parsed.rows.length;
-  parsed.stats.valid=parsed.rows.length;
-  if(parsed.stats.excludedOtherMonths)notify(`${parsed.stats.excludedOtherMonths} guías de meses distintos no se importarán en ${destPeriod}.`,true);
-  if(!parsed.rows.length)throw Error('Ninguna guía corresponde al periodo seleccionado.');
-  for(const r of parsed.rows)r.period=destPeriod;
-  const previous=await get('dataset',destPeriod);if(previous&&(!rows.length||previous.id!==$('period').dataset.periodLoaded)&&!confirm(`Ya existen datos de ${destPeriod}. ¿Reemplazarlos?`))return;
-  await put('dataset',{id:destPeriod,rows:parsed.rows,stats:parsed.stats,headers:parsed.headers,file:file.name,uploadedAt:new Date().toISOString(),remoteVersion:0,sourceId:crypto.randomUUID()});
-  setStatus('Importación finalizada: '+file.name);await loadPeriod();notify(`${fnum(parsed.stats.valid,0)} guías importadas · ${parsed.stats.invalid} filas inválidas · ${parsed.stats.duplicates} duplicadas.`,false);
-  // La carga local queda hecha aun si falla la nube. Estado visible y reintento manual.
-  await saveCloudDraft({automatic:true});
- }catch(e){setStatus('Error de carga: '+e.message);notify('No se pudo cargar: '+e.message,true);console.error(e);}finally{importing=false;$('fileInput').value='';renderCloseStatus();}}
+const validBillingPeriod=p=>/^\d{4}-(0[1-9]|1[0-2])$/.test(String(p));
+let periodImportFiles=[],periodImportKind='files';
+function periodDialogStatus(text){$('periodImportStatus').textContent=text;}
+async function openPeriodImport(files=null){
+ if(!Cloud.admin())return notify('Solo un administrador puede importar borradores.',true);
+ if(importing||periodLoading||cloudDraftBusy||$('periodImportDialog').open)return notify('Hay una operación del periodo en curso.',true);
+ periodImportKind=files===null?'existing':'files';periodImportFiles=files||[];
+ if(periodImportKind==='files'&&!periodImportFiles.length)return;
+ if(periodImportFiles.some(f=>f.size>80*1024*1024)){notify('Excel superior a 80 MB; divide en varios archivos.',true);return;}
+ const existing=periodImportKind==='existing';
+ $('periodSourceField').hidden=!existing;$('periodSource').required=existing;$('periodSource').value=selectedPeriod();
+ $('periodDestination').value=existing?'':selectedPeriod();$('periodImportMode').value='append';$('periodOnlyDates').checked=false;
+ $('periodOnlyDatesField').hidden=existing;$('periodImportFiles').hidden=existing;
+ $('periodImportFiles').textContent=periodImportFiles.map(f=>f.name).join('\n');
+ $('periodImportTitle').textContent=existing?'Asignar periodo a carga existente':'Guardar carga por periodo';
+ $('periodImportDesc').textContent=existing?'Elige el periodo de origen y el nuevo periodo.':'Selecciona el periodo de facturación antes de guardar.';
+ $('periodImportNote').textContent=existing?'Se copiarán las guías al periodo de destino. El borrador de origen se conserva como respaldo; no se trasladan tarifas, tiempos ni revisiones.':'Por defecto se conservan las fechas reales de reparto y todas las guías válidas. El periodo es una asignación de facturación.';
+ $('periodAvailable').textContent='';periodDialogStatus('');$('periodImportDialog').showModal();
+ try{const local=(await getKeys('dataset')).filter(validBillingPeriod);let remote=[];try{const q=await Cloud.create().from('facturacion_borradores').select('periodo').order('periodo',{ascending:false});if(!q.error)remote=(q.data||[]).map(x=>x.periodo).filter(validBillingPeriod);}catch(_){/* local periods remain available */}
+  if($('periodImportDialog').open&&!importing)$('periodAvailable').textContent='Periodos disponibles (local / Supabase): '+([...new Set([...local,...remote])].sort().reverse().join(' · ')||'—');
+ }catch(_){/* not essential to import */}
+}
+function finishPeriodDialog(){if(importing)return;periodImportFiles=[];$('fileInput').value='';if($('periodImportDialog').open)$('periodImportDialog').close();}
+async function parseBillingFiles(files,period){
+ if(!window.XLSX)throw Error('No se cargó el lector Excel.');const parts=[];
+ for(let n=0;n<files.length;n++){
+  const file=files[n];periodDialogStatus(`Leyendo ${n+1}/${files.length}: ${file.name}`);await new Promise(r=>setTimeout(r,20));
+  try{const book=window.XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true,raw:true}),sh=book.Sheets[book.SheetNames[0]];
+   if(!sh)throw Error('No se encontró la primera hoja de Excel.');
+   const parsed=M.parseMatrix(window.XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:''}),period);
+   parts.push({...parsed,file:file.name});
+  }catch(e){throw Error(file.name+': '+e.message);}
+ }
+ return parts;
+}
+// Keep the original date and delivery evidence; assignment is independent of calendar month.
+function mergeBillingParts(parts,period,{onlyMonth=false}={}){
+ const seen=new Map(),stats={valid:0,invalid:0,duplicates:0,pdvConflicts:0,high:0,missingDate:0,months:{},sourceRows:0,excludedOtherMonths:0};
+ let outside=0;
+ for(const part of parts){
+  for(const key of ['invalid','duplicates','pdvConflicts','sourceRows'])stats[key]+=Number(part.stats?.[key])||0;
+  stats.excludedOtherMonths+=Number(part.stats?.excludedOtherMonths)||0;
+  for(const row of part.rows){
+   const date=String(row.fecha||''),hasMonth=/^\d{4}-\d{2}-\d{2}$/.test(date),different=hasMonth&&date.slice(0,7)!==period;
+   if(different){outside++;if(onlyMonth){stats.excludedOtherMonths++;continue;}}
+   const old=seen.get(row.guia);if(old){stats.duplicates++;if(old.pdv!==row.pdv)stats.pdvConflicts++;}
+   if(!old||date>=String(old.fecha||'')){
+    // Repeated imports should not erase separately linked timestamps for the same PDV.
+    const evidence=old&&old.pdv===row.pdv&&old.fecha===row.fecha&&!row.recepcionAt&&!row.entregaAt?{recepcionAt:old.recepcionAt||null,entregaAt:old.entregaAt||null}:{};
+    seen.set(row.guia,{...row,...evidence,period});
+   }
+  }
+ }
+ const result=[...seen.values()];stats.valid=result.length;
+ for(const row of result){const date=String(row.fecha||'');if(!date)stats.missingDate++;else if(/^\d{4}-\d{2}-\d{2}$/.test(date)){const m=date.slice(0,7);stats.months[m]=(stats.months[m]||0)+1;}if(row.horas>720)stats.high++;}
+ return {rows:result,stats,outside,headers:parts.find(x=>x.headers?.length)?.headers||[],file:[...new Set(parts.map(x=>x.file).filter(Boolean))].join(' · ').slice(0,2000)};
+}
+async function billingPeriodSource(period,remote){
+ const local=await get('dataset',period);
+ if(local?.rows?.length){
+  if(remote&&local.remoteVersion!==remote.version&&!confirm(`El borrador LOCAL de ${period} difiere de Supabase v${remote.version}. ¿Usar la copia local? Si cancelas, podrás recuperar el borrador de Supabase primero.`))throw Error('Operación cancelada para proteger el borrador remoto.');
+  return local;
+ }
+ if(remote){periodDialogStatus('Recuperando borrador de '+period+'…');return safeDraftSource(await Drafts.download(remote),period);}
+ return null;
+}
+async function commitPeriodImport(e){
+ e.preventDefault();if(!Cloud.admin()||importing||periodLoading||cloudDraftBusy)return;
+ const dest=$('periodDestination').value,origin=$('periodSource').value,kind=periodImportKind,mode=$('periodImportMode').value,uid=Cloud.user()?.id;
+ if(!validBillingPeriod(dest)||kind==='existing'&&(!validBillingPeriod(origin)||origin===dest)){periodDialogStatus('Selecciona periodos válidos y distintos para origen y destino.');return;}
+ importing=true;for(const id of ['periodImportConfirm','periodImportCancel','periodSource','periodDestination','periodImportMode','periodOnlyDates','period'])$(id).disabled=true;$('btnClose').disabled=true;
+ let committed=false,completed=false;
+ try{
+  const destMeta=await Drafts.meta(dest),previous=await get('dataset',dest);
+  let incoming;
+  if(kind==='existing'){
+   const source=await billingPeriodSource(origin,await Drafts.meta(origin));if(!source?.rows?.length)throw Error('No hay carga guardada en el periodo de origen '+origin+'.');incoming=[source];
+  }else{incoming=await parseBillingFiles(periodImportFiles,dest);}
+  const next=mergeBillingParts(incoming,dest,{onlyMonth:kind==='files'&&$('periodOnlyDates').checked});
+  if(!next.rows.length)throw Error('Ninguna guía válida para el periodo seleccionado.');
+  if(next.outside&&!confirm(`${next.outside} registros tienen fecha de reparto de otro mes. ${kind==='files'&&$('periodOnlyDates').checked?'Se excluirán los que no correspondan al mes.':'Se conservarán sus fechas reales y se asignarán al periodo elegido.'}\n\n¿Continuar?`))return;
+  if(previous?.rows?.length||destMeta){
+   if(!confirm(`El periodo ${dest} ya tiene una carga ${destMeta?'en Supabase'+(previous?.rows?.length?' y local':''):'local'}. ¿${mode==='append'?'Complementar y actualizar las guías repetidas':'REEMPLAZAR toda la carga del destino'}? Los cierres finalizados no cambian.`))return;
+  }
+  let merged=next;
+  if(mode==='append'&&(previous?.rows?.length||destMeta)){
+   const base=await billingPeriodSource(dest,destMeta);if(base)merged=mergeBillingParts([base,next],dest);
+  }
+  if(merged.rows.length>500000)throw Error('La carga supera 500 000 guías.');
+  if(!Cloud.admin()||Cloud.user()?.id!==uid)throw Error('Cambió la sesión. Se canceló la operación.');
+  periodDialogStatus('Guardando borrador local de '+dest+'…');
+  await put('dataset',{id:dest,rows:merged.rows,stats:merged.stats,headers:merged.headers,file:merged.file,uploadedAt:new Date().toISOString(),remoteVersion:0,sourceId:crypto.randomUUID()});
+  committed=true;$('period').value=dest;rememberWorkingState();
+  // Reset stale results before loading the destination configuration.
+  rows=merged.rows;sourceStats=merged.stats;result=null;view={details:[],summary:[],totals:null};fullRows.clear();sourceSignatures.clear();
+  periodDialogStatus('Sincronizando borrador de '+dest+' con Supabase…');
+  const synced=await saveCloudDraft({automatic:true,expectedOverride:destMeta?.version||0});
+  await loadPeriod({skipRemote:true});
+  setStatus(`Periodo ${dest} · ${fnum(merged.rows.length,0)} guías · ${synced?'guardado en Supabase':'guardado localmente, pendiente de sincronizar'}`);
+  if(!synced)draftStatus('Carga local conservada. Revisa la versión remota y pulsa Guardar borrador en Supabase.',true);
+  notify(`Periodo ${dest}: ${fnum(merged.rows.length,0)} guías ${synced?'guardadas en Supabase':'guardadas solo localmente'}.`,!synced);completed=true;
+ }catch(err){console.error(err);periodDialogStatus((committed?'La carga local se guardó en '+dest+'. No repitas la importación. ':'No se completó la carga: ')+err.message);notify((committed?'Carga local conservada: ':'No se completó: ')+err.message,true);if(committed){completed=true;syncStatus('No se pudo cargar la configuración del destino; recarga antes de liquidar.',true);result=null;view={details:[],summary:[],totals:null};try{renderAll();}catch(_){/* cierre sigue bloqueado */}}}
+ finally{importing=false;for(const id of ['periodImportConfirm','periodImportCancel','periodSource','periodDestination','periodImportMode','periodOnlyDates'])$(id).disabled=false;$('period').disabled=!!periodLoading;renderCloseStatus();if(completed)finishPeriodDialog();}
+}
 /* Exportaciones con formato real ExcelJS, sin alterar los cálculos. */
 function newStyledWorkbook(){if(!window.ExcelJS)throw Error('No se cargó ExcelJS. Revisa la conexión y actualiza la página.');const book=new window.ExcelJS.Workbook();book.creator='Facturación PDV';return book;}
 const factBorder={top:{style:'thin',color:{argb:'FFD0DBE8'}},left:{style:'thin',color:{argb:'FFD0DBE8'}},bottom:{style:'thin',color:{argb:'FFD0DBE8'}},right:{style:'thin',color:{argb:'FFD0DBE8'}}};
@@ -973,6 +1065,7 @@ async function exportCurrent(){
 }
 async function closePeriod(){
  if(!Cloud.admin())return notify('Solo administrador puede cerrar liquidaciones.',true);
+ if(importing||periodLoading)return notify('Espera a que se complete la carga del periodo.',true);
  if(!incidenciasReady)return notify('Verifica la sincronización del calendario antes de cerrar.',true);
  // Consultar otra vez justo antes del cierre: nunca publicar con eventos desactualizados.
  let latestEvents;
@@ -1207,7 +1300,7 @@ function bindCloudEvents(){
 }
 
 function bindEvents(){document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.tab-panel').forEach(x=>x.classList.toggle('active',x.id===`tab-${btn.dataset.tab}`));if(btn.dataset.tab==='historico')renderHistory();}));
- $('period').addEventListener('change',async()=>{rememberWorkingState();try{await loadPeriod();}catch(err){syncStatus('No se pudo recuperar el periodo: '+err.message,true);notify(err.message,true);}});$('fileInput').addEventListener('change',e=>importFile(e.target.files?.[0]));$('incFechasFile').addEventListener('change',async e=>{try{await importIncidenceDates(e.target.files?.[0]);}catch(err){notify('Fechas: '+err.message,true);}finally{e.target.value='';}});$('btnRefreshIncidents').addEventListener('click',()=>refreshApprovedIncidents());$('btnExport').addEventListener('click',exportCurrent);$('btnZipPDVs').addEventListener('click',()=>exportBatch('pdv'));$('btnExportGroups').addEventListener('click',()=>exportBatch('groups'));
+ $('period').addEventListener('change',async()=>{rememberWorkingState();try{await loadPeriod();}catch(err){syncStatus('No se pudo recuperar el periodo: '+err.message,true);notify(err.message,true);}});$('fileInput').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';openPeriodImport(files).catch(err=>notify(err.message,true));});$('btnAssignPeriod').addEventListener('click',()=>openPeriodImport().catch(err=>notify(err.message,true)));$('periodImportForm').addEventListener('submit',commitPeriodImport);$('periodImportCancel').addEventListener('click',finishPeriodDialog);$('periodImportDialog').addEventListener('cancel',e=>{e.preventDefault();finishPeriodDialog();});$('incFechasFile').addEventListener('change',async e=>{try{await importIncidenceDates(e.target.files?.[0]);}catch(err){notify('Fechas: '+err.message,true);}finally{e.target.value='';}});$('btnRefreshIncidents').addEventListener('click',()=>refreshApprovedIncidents());$('btnExport').addEventListener('click',exportCurrent);$('btnZipPDVs').addEventListener('click',()=>exportBatch('pdv'));$('btnExportGroups').addEventListener('click',()=>exportBatch('groups'));
  $('btnBackupDraft').addEventListener('click',()=>backupDraft().catch(e=>notify('Respaldo: '+e.message,true)));
  $('btnSaveCloudDraft').addEventListener('click',()=>saveCloudDraft());
  $('btnLoadCloudDraft').addEventListener('click',()=>restoreCloudDraft());

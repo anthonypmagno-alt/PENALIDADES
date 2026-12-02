@@ -18,21 +18,30 @@
   if(y<2020||y>2100||check.getUTCFullYear()!==y||check.getUTCMonth()!==mo-1||check.getUTCDate()!==d||h>23||mi>59||se>59)return null;
   return new Date(Date.UTC(y,mo-1,d,h+5,mi,se||0)).toISOString();
  }
- function overlaps(row,events){
+ // Compile each approved event once per calculation. The empty-zone rule is unchanged.
+ function indexEvents(events){
+  const byPDV=new Map();
+  for(const e of events||[]){
+   if(e.estado!=='APROBADO')continue;
+   const zones=Array.isArray(e.zonas)?e.zonas:[];
+   const zoneKeys=zones.length?new Set(zones.map(z=>typeof z==='string'?norm(z):loc(z?.dept||z?.departamento,z?.prov||z?.provincia,z?.dist||z?.distrito))):null;
+   const item={id:e.id,titulo:e.titulo||'Incidencia',zones:zoneKeys,start:Date.parse(e.inicio||e.fecha_inicio||''),end:Date.parse(e.fin||e.fecha_fin||'')};
+   for(const point of new Set((e.pdvs||[]).map(pdv))){if(!byPDV.has(point))byPDV.set(point,[]);byPDV.get(point).push(item);}
+  }
+  return {matching(row){const zone=loc(row.dept,row.prov,row.dist);return (byPDV.get(pdv(row.pdv))||[]).filter(e=>!e.zones||e.zones.has(zone));}};
+ }
+ function overlapsPrepared(row,matching){
   const reception=Date.parse(row.recepcionAt||''),delivery=Date.parse(row.entregaAt||'');
   if(!Number.isFinite(reception)||!Number.isFinite(delivery)||delivery<=reception)return {hours:0,events:[],state:'SIN_FECHAS',segments:[]};
-  const intervals=[],used=[];const point=pdv(row.pdv),zone=loc(row.dept,row.prov,row.dist);
-  for(const e of events||[]){if(e.estado!=='APROBADO'||!(e.pdvs||[]).some(p=>pdv(p)===point))continue;
-   const zones=Array.isArray(e.zonas)?e.zonas:[];
-   if(zones.length&&!zones.some(z=>typeof z==='string'?norm(z)===zone:loc(z.dept||z.departamento,z.prov||z.provincia,z.dist||z.distrito)===zone))continue;
-   const start=Math.max(reception,Date.parse(e.inicio||e.fecha_inicio||'')),end=Math.min(delivery,Date.parse(e.fin||e.fecha_fin||''));
-   if(Number.isFinite(start)&&Number.isFinite(end)&&end>start){intervals.push([start,end]);used.push({id:e.id,titulo:e.titulo||'Incidencia'});}
-  }
+  const intervals=[],used=[];
+  for(const e of matching){const start=Math.max(reception,e.start),end=Math.min(delivery,e.end);
+   if(Number.isFinite(start)&&Number.isFinite(end)&&end>start){intervals.push([start,end]);used.push({id:e.id,titulo:e.titulo});}}
   intervals.sort((a,b)=>a[0]-b[0]);const merged=[];
   for(const [s,e] of intervals){const last=merged[merged.length-1];if(last&&s<=last[1])last[1]=Math.max(last[1],e);else merged.push([s,e]);}
   const ms=merged.reduce((acc,[s,e])=>acc+e-s,0);
   return {hours:ms/3600000,events:used,state:ms>0?'AFECTADA':'SIN_EVENTO',segments:merged};
  }
+ function overlaps(row,events){return overlapsPrepared(row,indexEvents(events).matching(row));}
  function expandFor(row,events,base){const o=overlaps(row,events);return {...o,umbralAjustado:base==null?null:base+o.hours};}
- return {norm,pdv,loc,limaMoment,overlaps,expandFor};
+ return {norm,pdv,loc,limaMoment,indexEvents,overlapsPrepared,overlaps,expandFor};
 });

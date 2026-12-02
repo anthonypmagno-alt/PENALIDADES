@@ -127,9 +127,19 @@
   }
   async function loadApprovedIncidents() {
     assertAdmin();
-    return allPages('facturacion_incidencias',
-      'id,titulo,tipo,descripcion,fecha_inicio,fecha_fin,pdvs,zonas,estado,revision,aprobado_en',
-      q => q.eq('estado','APROBADO').order('fecha_inicio',{ascending:true}), 500);
+    // Large JSON arrays: use smaller pages and a bounded request rather than blocking indefinitely.
+    const out=[],pageSize=20,deadline=Date.now()+60000;
+    for(let offset=0;;offset+=pageSize){
+      const remaining=deadline-Date.now();if(remaining<=0)throw Error('Tiempo máximo de consulta del calendario excedido. Reintenta.');
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.min(20000,remaining));
+      try{
+        const data=ensure(await create().from('facturacion_incidencias')
+          .select('id,titulo,tipo,descripcion,fecha_inicio,fecha_fin,pdvs,zonas,estado,revision,aprobado_en')
+          .eq('estado','APROBADO').order('fecha_inicio',{ascending:true}).order('id',{ascending:true})
+          .range(offset,offset+pageSize-1).abortSignal(controller.signal),'Consulta calendario');
+        out.push(...(data||[]));if((data||[]).length<pageSize)return out;
+      }finally{clearTimeout(timer);}
+    }
   }
   async function saveRules(period, rule, minGuides, refPeriod) {
     assertAdmin();

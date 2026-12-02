@@ -8,7 +8,7 @@ function tariffFacetValue(r,facet){return facet==='dept'?r.dept:facet==='prov'?r
 
 let pdvGroups=[],pdvGroupMembership=new Map(),selectedGroupPDVs=new Set(),collapsedGroups=new Set(),groupBusy=false;
 let publishedList=[],publishedSummary=[],publishedCurrent=null,pubPage=0,pubCount=0,pubBusy=false;
-let incidenciasReady=false,incidenciasError="";
+let incidenciasReady=false,incidenciasError="",incidenceRequest=0;
 let reviews=new Map(),fullRows=new Map(),sourceSignatures=new Map(),db=null,config=null,rows=[],referenceRows=[],sourceStats=null,result=null,view={details:[],summary:[],totals:null},sumPage=0,detPage=0,currentTimeKey=null,currentTariffPDV=null,selectedPDVs=new Set(),allPDVs=[],periods=[],currentSnapshot=null,filterTimer=null,simulationTimer=null,simulationHours=48,importing=false,dbReady=false,cloudDraftBusy=false,cloudMeta=null,selectedSummaryKeys=new Set(),bulkSaving=false;
 const todayMonth=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;};
 function notify(msg,error=false){const el=$('toast');el.hidden=false;el.textContent=window.FacturacionI18n?.translateMessage(msg)||msg;el.classList.toggle('error',error);clearTimeout(notify.timeout);notify.timeout=setTimeout(()=>el.hidden=true,4500)}
@@ -124,12 +124,13 @@ async function loadPeriod(options={}){
 async function loadPeriodInternal({skipRemote=false}={}){
  if(!Cloud.profile())return;
  const p=selectedPeriod();
+ ++incidenceRequest;incidenciasReady=false;incidenciasError='Consulta pendiente';$('btnRefreshIncidents').disabled=false;renderIncidenceSummary();renderCloseStatus();
  syncStatus('Cargando configuración de '+p+' desde Supabase…');
  $('period').dataset.periodLoaded=p;
  config={...initialConfig(),...await Cloud.loadConfig(p)};
  config.rule={...initialConfig().rule,...(config.rule||{})};
  config.times=config.times||{};config.tariffs=config.tariffs||{};
- await refreshApprovedIncidents({recalculate:false});
+ config.incidents=[];
  reviews=new Map((await Cloud.loadReviews(p)).map(x=>[x.clave,x]));
  selectedSummaryKeys.clear();selectedGroupPDVs.clear();
  $('rate').value=config.rule.rate;$('step').value=config.rule.step;
@@ -161,6 +162,7 @@ async function loadPeriodInternal({skipRemote=false}={}){
  setStatus(src?`Borrador local: ${src.file||'archivo'} · ${src.uploadedAt||''}`:`Sin archivo local para ${p}. Importa un Excel de guías.`);
  $('srcBadge').textContent=src?`${fnum(rows.length,0)} guías · ${src.stats?.duplicates||0} duplicadas omitidas · ${src.stats?.high||0} >720 h`:'Sin registros';
  rememberWorkingState();syncStatus('Configuración de '+p+' recuperada de Supabase');
+ void refreshApprovedIncidents();
 }
 async function chooseReferenceRows(){
  const rp=$('refPeriod').value||selectedPeriod();if(rp===selectedPeriod())return rows;
@@ -168,14 +170,19 @@ async function chooseReferenceRows(){
  if(!src?.rows?.length)throw Error('Falta importar localmente el periodo de referencia '+rp+' para calcular el ranking de tiempos. No se utilizará silenciosamente otro periodo.');
  return src.rows;
 }
-async function refreshApprovedIncidents({recalculate=true}={}){
-  try{config.incidents=await Cloud.loadApprovedIncidents();incidenciasReady=true;incidenciasError='';
-    const status=$('incEventsStatus');if(status)status.textContent=config.incidents.length+' eventos aprobados sincronizados';
-  }catch(e){config.incidents=[];incidenciasReady=false;incidenciasError=e.message;
-    const status=$('incEventsStatus');if(status)status.textContent='Sin validar eventos: '+e.message;
-    notify('Calendario no disponible: '+e.message+' · No finalices hasta corregirlo.',true);
-  }
-  if(recalculate)await calculate();
+async function refreshApprovedIncidents(){
+  if(!Cloud.admin()||!config)return;
+  const request=++incidenceRequest,target=config,period=selectedPeriod();
+  const current=()=>request===incidenceRequest&&target===config&&selectedPeriod()===period&&Cloud.admin();
+  incidenciasReady=false;incidenciasError='Sincronizando en segundo plano; importes provisionales';renderIncidenceSummary();renderCloseStatus();
+  const button=$('btnRefreshIncidents');if(button)button.disabled=true;
+  try{
+    const events=await Cloud.loadApprovedIncidents();if(!current())return;
+    target.incidents=events;const calculated=await calculate();if(!current())return;if(!calculated)throw Error('No se pudieron recalcular los importes con los eventos aprobados.');
+    incidenciasReady=true;incidenciasError='';renderIncidenceSummary();renderCloseStatus();
+  }catch(e){if(!current())return;incidenciasReady=false;incidenciasError=e.message;
+    renderIncidenceSummary();renderCloseStatus();notify('Calendario no disponible: '+e.message+' · Reintenta. Cierre y exportación bloqueados.',true);
+  }finally{if(request===incidenceRequest&&button)button.disabled=false;}
 }
 
 async function importIncidenceDates(file){
@@ -210,7 +217,11 @@ async function importIncidenceDates(file){
  // Guardado automático protegido por version de borrador compartido.
  await saveCloudDraft({automatic:true});
 }
-async function calculate(){if(!rows.length){result=null;view={details:[],summary:[],totals:null};allPDVs=[];fullRows.clear();sourceSignatures.clear();renderAll();return;}try{referenceRows=await chooseReferenceRows();result=M.run(rows,{period:selectedPeriod(),...config},referenceRows);fullRows=new Map(result.summary.map(x=>[x.key,x]));indexSourceSignatures();allPDVs=[...new Set(result.summary.map(x=>x.pdv))].sort();renderPDVFilter();populateGeoOptions();populateSummaryOptions();applyFilters();}catch(e){result=null;view={details:[],summary:[],totals:null};renderAll();setStatus(e.message);notify('Error calculando resultados: '+e.message,true);console.error(e);}}
+async function calculate(){
+ const target=config,source=rows,period=selectedPeriod();
+ if(!rows.length){result=null;view={details:[],summary:[],totals:null};allPDVs=[];fullRows.clear();sourceSignatures.clear();renderAll();return true;}
+ try{const ref=await chooseReferenceRows();if(target!==config||source!==rows||period!==selectedPeriod())return false;referenceRows=ref;result=M.run(rows,{period,...config},referenceRows);fullRows=new Map(result.summary.map(x=>[x.key,x]));indexSourceSignatures();allPDVs=[...new Set(result.summary.map(x=>x.pdv))].sort();renderPDVFilter();populateGeoOptions();populateSummaryOptions();applyFilters();return true;}catch(e){result=null;view={details:[],summary:[],totals:null};renderAll();setStatus(e.message);notify('Error calculando resultados: '+e.message,true);console.error(e);return false;}
+}
 function searchNorm(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();}
 function filterPDVOptions(){
  const input=$('pdvSearch');if(!input)return;
@@ -350,7 +361,8 @@ function differenceClass(n){return n>0?'diff-positive':n<0?'diff-negative':'diff
 function renderAll(){renderKPIs();renderIncidenceSummary();renderPDVSummary();renderSummary();renderDetail();renderSimulationInfo();renderTariffs();renderCloseStatus();}
 function renderIncidenceSummary(){
  const el=$('incEventsStatus');if(!el)return;
- if(!incidenciasReady){el.textContent='Calendario sin verificar: '+(incidenciasError||'Consulta pendiente');return;}
+ if(!incidenciasReady){el.textContent='IMPORTES PROVISIONALES · Calendario sin verificar: '+(incidenciasError||'Consulta pendiente');el.classList.add('is-error');return;}
+ el.classList.remove('is-error');
  const t=result?.totals;
  el.textContent=(config?.incidents?.length||0)+' eventos aprobados · '+(t?.incidenciaGuias||0)+' guías afectadas · Compensación: '+money(t?.incidenciaCompensacion||0)+(t?.incidenciaSinFechas?' · '+t.incidenciaSinFechas+' guías sin fechas verificables':'');
 }
@@ -992,7 +1004,7 @@ async function downloadStyledWorkbook(book,name){const bytes=await book.xlsx.wri
 let batchExportBusy=false;
 function batchExportStatus(msg,error=false){const el=$('batchExportStatus');el.textContent=msg;el.classList.toggle('is-error',error);setStatus(msg);}
 async function exportBatch(kind){
- if(!Cloud.admin())return notify('Acción restringida.',true);if(batchExportBusy)return;
+ if(!Cloud.admin())return notify('Acción restringida.',true);if(!incidenciasReady||periodLoading)return notify('Verifica el calendario antes de exportar importes.',true);if(batchExportBusy)return;
  const buttons=['btnExport','btnZipPDVs','btnExportGroups'].map($);batchExportBusy=true;buttons.forEach(b=>b.disabled=true);
  try{
   if(!result)throw Error('No hay información que exportar.');
@@ -1076,7 +1088,7 @@ function buildExportWorkbook(summary,details,settings,stats,ctx={}){
 async function exportData(summary,details,name,settings,stats){await downloadStyledWorkbook(buildExportWorkbook(summary,details,settings,stats),name);}
 
 async function exportCurrent(){
- if(!Cloud.admin())return notify('Acción restringida.',true);if(batchExportBusy)return;applyFilters();
+ if(!Cloud.admin())return notify('Acción restringida.',true);if(!incidenciasReady||periodLoading)return notify('Verifica el calendario antes de exportar importes.',true);if(batchExportBusy)return;applyFilters();
  if(!view.details.length){notify('No hay información que exportar.',true);return;}
  const buttons=['btnExport','btnZipPDVs','btnExportGroups'].map($);batchExportBusy=true;buttons.forEach(b=>b.disabled=true);
  try{const details=view.details,summary=view.summary,period=selectedPeriod(),configSnapshot=structuredClone({...config,period,refPeriod:$('refPeriod').value});
@@ -1093,9 +1105,11 @@ async function closePeriod(){
  if(importing||periodLoading)return notify('Espera a que se complete la carga del periodo.',true);
  if(!incidenciasReady)return notify('Verifica la sincronización del calendario antes de cerrar.',true);
  // Consultar otra vez justo antes del cierre: nunca publicar con eventos desactualizados.
+ const closingPeriod=selectedPeriod(),closingConfig=config,closingRequest=incidenceRequest;
  let latestEvents;
  try{latestEvents=await Cloud.loadApprovedIncidents();}
- catch(e){incidenciasReady=false;incidenciasError=e.message;return notify('No se pudo validar Calendario antes del cierre: '+e.message,true);}
+ catch(e){incidenciasReady=false;incidenciasError=e.message;renderIncidenceSummary();renderCloseStatus();return notify('No se pudo validar Calendario antes del cierre: '+e.message,true);}
+ if(closingPeriod!==selectedPeriod()||closingConfig!==config||closingRequest!==incidenceRequest||!incidenciasReady)return notify('El periodo o calendario cambió durante la validación. Reintenta.',true);
  const revisionKey=a=>(a||[]).map(x=>x.id+':'+x.revision).sort().join('|');
  if(revisionKey(latestEvents)!==revisionKey(config.incidents)){
    config.incidents=latestEvents;await calculate();
@@ -1325,7 +1339,7 @@ function bindCloudEvents(){
 }
 
 function bindEvents(){document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===btn));document.querySelectorAll('.tab-panel').forEach(x=>x.classList.toggle('active',x.id===`tab-${btn.dataset.tab}`));if(btn.dataset.tab==='historico')renderHistory();}));
- $('period').addEventListener('change',async()=>{rememberWorkingState();try{await loadPeriod();}catch(err){syncStatus('No se pudo recuperar el periodo: '+err.message,true);notify(err.message,true);}});$('fileInput').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';openPeriodImport(files).catch(err=>notify(err.message,true));});$('btnAssignPeriod').addEventListener('click',()=>openPeriodImport().catch(err=>notify(err.message,true)));$('periodImportForm').addEventListener('submit',commitPeriodImport);$('periodImportCancel').addEventListener('click',finishPeriodDialog);$('periodImportDialog').addEventListener('cancel',e=>{e.preventDefault();finishPeriodDialog();});$('incFechasFile').addEventListener('change',async e=>{try{await importIncidenceDates(e.target.files?.[0]);}catch(err){notify('Fechas: '+err.message,true);}finally{e.target.value='';}});$('btnRefreshIncidents').addEventListener('click',()=>refreshApprovedIncidents());$('btnExport').addEventListener('click',exportCurrent);$('btnZipPDVs').addEventListener('click',()=>exportBatch('pdv'));$('btnExportGroups').addEventListener('click',()=>exportBatch('groups'));
+ $('period').addEventListener('change',async()=>{rememberWorkingState();try{await loadPeriod();}catch(err){syncStatus('No se pudo recuperar el periodo: '+err.message,true);notify(err.message,true);}});$('fileInput').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';openPeriodImport(files).catch(err=>notify(err.message,true));});$('btnAssignPeriod').addEventListener('click',()=>openPeriodImport().catch(err=>notify(err.message,true)));$('periodImportForm').addEventListener('submit',commitPeriodImport);$('periodImportCancel').addEventListener('click',finishPeriodDialog);$('periodImportDialog').addEventListener('cancel',e=>{e.preventDefault();finishPeriodDialog();});$('incFechasFile').addEventListener('change',async e=>{try{await importIncidenceDates(e.target.files?.[0]);}catch(err){notify('Fechas: '+err.message,true);}finally{e.target.value='';}});$('btnRefreshIncidents').addEventListener('click',()=>{if(!periodLoading)void refreshApprovedIncidents();});$('btnExport').addEventListener('click',exportCurrent);$('btnZipPDVs').addEventListener('click',()=>exportBatch('pdv'));$('btnExportGroups').addEventListener('click',()=>exportBatch('groups'));
  $('btnBackupDraft').addEventListener('click',()=>backupDraft().catch(e=>notify('Respaldo: '+e.message,true)));
  $('btnSaveCloudDraft').addEventListener('click',()=>saveCloudDraft());
  $('btnLoadCloudDraft').addEventListener('click',()=>restoreCloudDraft());
@@ -1401,6 +1415,7 @@ function bindEvents(){document.querySelectorAll('[data-tab]').forEach(btn=>btn.a
  $('btnMigrateConfig').addEventListener('click',migrateV1Config);
  $('btnRefreshConfig').addEventListener('click',loadPeriod);}
 function showAuth(){
+ ++incidenceRequest;incidenciasReady=false;const refresh=$('btnRefreshIncidents');if(refresh)refresh.disabled=false;
  selectedGroupPDVs.clear();pdvGroups=[];pdvGroupMembership.clear();collapsedGroups.clear();
  $('authPanel').hidden=false;$('appRoot').hidden=true;$('btnLogout').hidden=true;
  $('sessionLabel').textContent='SUPABASE AUTH · SIN SESIÓN';

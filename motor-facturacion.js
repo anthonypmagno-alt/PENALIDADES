@@ -59,9 +59,9 @@
   const incCore=typeof globalThis!=='undefined'?globalThis.IncidenciasCore:null;
   const incs=(config?.incidents||[]).filter(i=>i.estado==='APROBADO');
   if(incs.length&&!incCore)throw Error('Falta incidencias-core.js para calcular las horas adicionales.');
-  const incByPDV=new Map();for(const i of incs){for(const code of i.pdvs||[]){const p=normalizePDV(code),a=incByPDV.get(p)||[];a.push(i);incByPDV.set(p,a);}}
-  for(const row of rows){const dk=districtKey(row.dept,row.prov,row.dist),lk=localKey(period,row.dept,row.prov,row.dist,row.pdv),benchmark=ranks[dk]?.best||null,time=config?.times?.[lk]||{},base=establish(time,benchmark?.avg??null),umb=threshold(base.hours),tariff=getTariff(row,config?.tariffs||{});const matching=(incByPDV.get(row.pdv)||[]).filter(i=>!Array.isArray(i.zonas)||!i.zonas.length||i.zonas.some(z=>districtKey(z.dept,z.prov,z.dist)===dk));
-   const exposure=incCore?incCore.overlaps(row,matching):{hours:0,events:[],state:'SIN_EVENTO'};
+  const incidenceIndex=incCore?incCore.indexEvents(incs):null;
+  for(const row of rows){const dk=districtKey(row.dept,row.prov,row.dist),lk=localKey(period,row.dept,row.prov,row.dist,row.pdv),benchmark=ranks[dk]?.best||null,time=config?.times?.[lk]||{},base=establish(time,benchmark?.avg??null),umb=threshold(base.hours),tariff=getTariff(row,config?.tariffs||{});const matching=incidenceIndex?incidenceIndex.matching(row):[];
+   const exposure=incCore?incCore.overlapsPrepared(row,matching):{hours:0,events:[],state:'SIN_EVENTO'};
    const incomplete=matching.length>0&&exposure.state==='SIN_FECHAS';
    const adjusted=umb===null?null:umb+exposure.hours;
    const d=discount(row.horas,adjusted,config?.rule||{}),gross=tariff.amount,net=(gross!==null&&d!==null)?money(gross*d.payPct/100):null,off=(gross!==null&&net!==null)?money(gross-net):null;

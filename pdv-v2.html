@@ -362,7 +362,7 @@
 }
 #tablaResumenV2 > tbody > tr[data-excel-pdv] > td.comment-col > .btn-image{ margin-left: 2px; }
 #tablaResumenV2 tbody tr.brecha-data-row td.brecha-under48-cell:not(.summary-selected),#tablaResumenV2 tbody td.brecha-under48-cell{background:#e0f2fe!important;color:#075985!important} #tablaResumenV2 thead th.preventive-column,#tablaResumenV2 tbody td.preventive-cell:not(.summary-selected){background:#fef3c7!important;color:#92400e!important} #tablaResumenV2 .summary-preventive-critical:not(.summary-selected){background:#fef3c7!important;color:#92400e!important} #tablaResumenV2 tbody tr td.summary-selected{background:#1d4ed8!important;color:white!important} #tablaResumenV2 .btn-critical-summary{padding:2px 3px;font-size:10px;max-width:100%}
-</style><style>#tablaResumenV2 thead th.summary-due-today,#tablaResumenV2 tbody td.summary-due-today:not(.summary-selected){background:#fff0d1!important;color:#92400e!important;font-weight:800}#summaryTableWrapV2>#tablaResumenV2{max-width:1160px!important}@media(max-width:900px){#summaryTableWrapV2>#tablaResumenV2{width:1180px!important;min-width:1180px!important;max-width:none!important}}</style></head>
+</style><style>#btnSoloVencenHoy{background:#fff7e6;color:#92400e;border:1px solid #e8b26c;border-radius:7px;padding:7px 10px;font-weight:700;cursor:pointer}#btnSoloVencenHoy.active{background:#9a4a08;color:white;border-color:#9a4a08}#tablaResumenV2 thead th.summary-due-today,#tablaResumenV2 tbody td.summary-due-today:not(.summary-selected){background:#fff0d1!important;color:#92400e!important;font-weight:800}#summaryTableWrapV2>#tablaResumenV2{max-width:1160px!important}@media(max-width:900px){#summaryTableWrapV2>#tablaResumenV2{width:1180px!important;min-width:1180px!important;max-width:none!important}}</style></head>
 <body>
   <section id="login" class="login"><div class="login-card">
     <div class="icon">🏪</div><h1>Portal PDV</h1><p>Consulta y respuesta de casos asignados a su punto de venta</p>
@@ -378,9 +378,9 @@
       <div id="viewGestion" class="app-view">
       <div class="cards"><div class="card"><b id="total">0</b><span>Total</span></div><div class="card"><b id="pendientes">0</b><span>Pendientes</span></div><div class="card"><b id="proceso">0</b><span>En proceso</span></div><div class="card"><b id="finalizados">0</b><span>Finalizados</span></div></div>
 
-      <section class="panel"><div class="panel-title">Resumen de Brecha y Cola Larga <span class="readonly-note">SOLO LECTURA</span></div><div class="resumen-imagen-toolbar"><button type="button" class="secondary" id="btnImagenResumen" onclick="descargarImagenResumen()">Descargar imagen del resumen</button><small>PNG · Filtros y grupos desplegados actuales</small><span id="estadoImagenResumen" role="status"></span><a id="enlaceImagenResumen" hidden="">Descargar PNG</a></div><div id="gestionV2Status" style="padding: 12px; background: rgb(239, 246, 255); color: rgb(30, 64, 175); border-radius: 8px; margin: 12px 0px;">Gestión de guías V2 · Fuentes y comentarios compartidos con Gestión actual. Clasificación calculada cada minuto.</div><div id="pdvCriticalSummaryToolbar" class="pdv-critical-summary-toolbar hidden"><div><strong>Clasificación de paquetes críticos</strong><small>Consulta por categoría, subtipo y comentario administrador.</small></div><div class="pdv-critical-summary-actions"><label for="pdvCriticalSummarySelect">PDV</label><select id="pdvCriticalSummarySelect" aria-label="PDV para el resumen de paquetes críticos"></select><button type="button" class="btn-critical-summary" id="btnAbrirResumenCriticoPdv" onclick="abrirResumenCriticoPdv(document.getElementById('pdvCriticalSummarySelect').value)">Ver clasificación</button></div></div><div class="table-wrap" id="summaryTableWrapV2"><table id="tablaResumenV2" class="summary-table"><colgroup><col style="width:8.643%"><col style="width:5.186%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:4.322%"><col style="width:4.322%"><col style="width:6.050%"><col style="width:6.050%"><col style="width:4.322%"><col style="width:4.322%"></colgroup>
+      <section class="panel"><div class="panel-title">Resumen de Brecha y Cola Larga <span class="readonly-note">SOLO LECTURA</span></div><div class="resumen-imagen-toolbar"><button type="button" id="btnSoloVencenHoy" class="summary-toggle summary-toggle-due" aria-pressed="false" onclick="alternarSoloVencenHoyV2()" title="Mostrar todos los críticos actuales y preventivos que alcanzan 120 h de brecha o 600 h de cola larga hoy hasta las 17:30 (Perú)">Solo vencen hoy hasta 17:30</button><button type="button" class="secondary" id="btnImagenResumen" onclick="descargarImagenResumen()">Descargar imagen del resumen</button><small>PNG · Filtros y grupos desplegados actuales</small><span id="estadoImagenResumen" role="status"></span><a id="enlaceImagenResumen" hidden="">Descargar PNG</a></div><div id="gestionV2Status" style="padding: 12px; background: rgb(239, 246, 255); color: rgb(30, 64, 175); border-radius: 8px; margin: 12px 0px;">Gestión de guías V2 · Fuentes y comentarios compartidos con Gestión actual. Clasificación calculada cada minuto.</div><div id="pdvCriticalSummaryToolbar" class="pdv-critical-summary-toolbar hidden"><div><strong>Clasificación de paquetes críticos</strong><small>Consulta por categoría, subtipo y comentario administrador.</small></div><div class="pdv-critical-summary-actions"><label for="pdvCriticalSummarySelect">PDV</label><select id="pdvCriticalSummarySelect" aria-label="PDV para el resumen de paquetes críticos"></select><button type="button" class="btn-critical-summary" id="btnAbrirResumenCriticoPdv" onclick="abrirResumenCriticoPdv(document.getElementById('pdvCriticalSummarySelect').value)">Ver clasificación</button></div></div><div class="table-wrap" id="summaryTableWrapV2"><table id="tablaResumenV2" class="summary-table"><colgroup><col style="width:8.643%"><col style="width:5.186%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:3.786%"><col style="width:4.322%"><col style="width:4.322%"><col style="width:6.050%"><col style="width:6.050%"><col style="width:4.322%"><col style="width:4.322%"></colgroup>
           
-          <thead><tr><th rowspan="3">PDV</th><th rowspan="3">DESPACHOS AYER</th><th colspan="7">COLA LARGA</th><th colspan="8">BRECHA DE TRAZABILIDAD</th><th rowspan="3">TOTAL</th><th rowspan="3" class="summary-critical">TOTAL CRÍTICO</th><th rowspan="3" class="summary-preventive-critical" title="Suma de los casos preventivos y críticos">PREVENTIVOS<br>+ CRÍTICOS</th><th rowspan="3" class="summary-due-today" title="Guías únicas preventivas o críticas que alcanzan 600 h de cola larga o 120 h de brecha hoy entre 00:00 y 17:30 (Perú). No incluye vencimientos anteriores.">VENCEN HOY<br>HASTA 17:30</th><th rowspan="3">GUÍAS ÚNICAS</th><th rowspan="3">CRÍTICOS<br>📋</th></tr><tr><th rowspan="2" class="brecha-under48-column" title="Solo No devuelto: último punto de operación igual al PDV. Inferior al umbral informativo y fuera del TOTAL.">EN COLA LARGA<br>&lt;120/168 H<br>INFORMATIVO<br>NO DEVUELTO</th><th colspan="3">No devuelto</th><th colspan="3">Por devolver</th><th colspan="4">En el PDV</th><th colspan="4">No llegados al PDV</th></tr><tr><th>120 a &lt;576 H</th><th class="preventive-column">576 a &lt;600 H<br>PREVENTIVO</th><th>≥600 H<br>≥25 días</th><th>120 a &lt;576 H</th><th class="preventive-column">576 a &lt;600 H<br>PREVENTIVO</th><th>≥600 H<br>≥25 días</th><th class="brecha-under48-column" title="Conteo informativo; no se suma a los totales">&lt;48 H<br>INFORMATIVO</th><th>≥48 y &lt;96 H</th><th class="preventive-column">96 a &lt;120 H<br>PREVENTIVO</th><th>≥120 H<br>CRÍTICO</th><th class="brecha-under48-column" title="Conteo informativo; no se suma a los totales">&lt;48 H<br>INFORMATIVO</th><th>≥48 y &lt;96 H</th><th class="preventive-column">96 a &lt;120 H<br>PREVENTIVO</th><th>≥120 H<br>CRÍTICO</th></tr></thead>
+          <thead><tr><th rowspan="3">PDV</th><th rowspan="3">DESPACHOS AYER</th><th colspan="7">COLA LARGA</th><th colspan="8">BRECHA DE TRAZABILIDAD</th><th rowspan="3">TOTAL</th><th rowspan="3" class="summary-critical">TOTAL CRÍTICO</th><th rowspan="3" class="summary-preventive-critical" title="Suma de los casos preventivos y críticos">PREVENTIVOS<br>+ CRÍTICOS</th><th rowspan="3" class="summary-due-today" title="Guías únicas: todos los casos críticos actuales (incluidos los vencidos antes de hoy) más los preventivos que alcanzan 600 h de cola larga o 120 h de brecha hoy entre 00:00 y 17:30 (Perú).">VENCEN HOY<br>HASTA 17:30</th><th rowspan="3">GUÍAS ÚNICAS</th><th rowspan="3">CRÍTICOS<br>📋</th></tr><tr><th rowspan="2" class="brecha-under48-column" title="Solo No devuelto: último punto de operación igual al PDV. Inferior al umbral informativo y fuera del TOTAL.">EN COLA LARGA<br>&lt;120/168 H<br>INFORMATIVO<br>NO DEVUELTO</th><th colspan="3">No devuelto</th><th colspan="3">Por devolver</th><th colspan="4">En el PDV</th><th colspan="4">No llegados al PDV</th></tr><tr><th>120 a &lt;576 H</th><th class="preventive-column">576 a &lt;600 H<br>PREVENTIVO</th><th>≥600 H<br>≥25 días</th><th>120 a &lt;576 H</th><th class="preventive-column">576 a &lt;600 H<br>PREVENTIVO</th><th>≥600 H<br>≥25 días</th><th class="brecha-under48-column" title="Conteo informativo; no se suma a los totales">&lt;48 H<br>INFORMATIVO</th><th>≥48 y &lt;96 H</th><th class="preventive-column">96 a &lt;120 H<br>PREVENTIVO</th><th>≥120 H<br>CRÍTICO</th><th class="brecha-under48-column" title="Conteo informativo; no se suma a los totales">&lt;48 H<br>INFORMATIVO</th><th>≥48 y &lt;96 H</th><th class="preventive-column">96 a &lt;120 H<br>PREVENTIVO</th><th>≥120 H<br>CRÍTICO</th></tr></thead>
         <tbody id="resumenBody"></tbody>
       </table></div></section>
 
@@ -681,6 +681,7 @@ function aplicarFiltroResumen(pdv,categoria){
  actualizarChipResumen();renderResumen();filtrar();
 }
 function limpiarFiltroResumen(desplazar){
+ if(soloVencenHoyV2){soloVencenHoyV2=false;actualizarBotonVencenHoyV2();}
  filtroResumenActivo=null;actualizarChipResumen();renderResumen();filtrar();
  if(desplazar)document.getElementById('detalleGuiasPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -692,9 +693,9 @@ function actualizarChipResumen(){
  const limpiar=document.createElement('button');limpiar.type='button';limpiar.textContent='Limpiar selección del resumen';limpiar.onclick=()=>limpiarFiltroResumen(false);chip.append(limpiar);
  const ver=document.createElement('button');ver.type='button';ver.textContent='Ver detalle';ver.onclick=()=>document.getElementById('detalleGuiasPanel').scrollIntoView({behavior:'smooth',block:'start'});chip.append(ver);
 }
-function coincideFiltroResumen(x){return !seleccionesResumen().length||seleccionesResumen().some(s=>coincideFiltroResumenIndividual(x,s));}
+function coincideFiltroResumen(x){if(soloVencenHoyV2&&!guiaVenceHoyVisibleV2(x))return false;return !seleccionesResumen().length||seleccionesResumen().some(s=>coincideFiltroResumenIndividual(x,s));}
 
-function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;if(String(x.fr||"").trim().toUpperCase().replace(/\s+/g,"")==="TRUE-TRUE")return false;const casos=Array.isArray(x.casosResumen)?x.casosResumen:[],pdv=seleccion.pdv,categoria=seleccion.categoria,criticas=["h720NoDevuelto","h720PorDevolver","mayor144EnPDV","mayor144NoLlegado"],preventivasCriticas=CATEGORIAS_PREVENTIVO_CRITICO_V2;return casos.some(c=>{if(pdv&&String(c.pdv||"")!==pdv)return false;const tipo=String(c.categoria||"");if(!categoria)return true;if(categoria==="totalCasos"||categoria==="guiasUnicas")return !["enColaLarga","brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(tipo);if(categoria==="totalCritico")return criticas.includes(tipo);if(categoria==="totalPreventivoCritico")return preventivasCriticas.includes(tipo);if(categoria===CATEGORIA_VENCE_HOY_V2)return coincideVenceHoyV2(x,c);return tipo===categoria||(categoria==="mayor144NoLlegado"&&tipo==="brecha144a168NoLlegado")})}
+function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;if(String(x.fr||"").trim().toUpperCase().replace(/\s+/g,"")==="TRUE-TRUE")return false;const casos=Array.isArray(x.casosResumen)?x.casosResumen:[],pdv=seleccion.pdv,categoria=seleccion.categoria,criticas=["h720NoDevuelto","h720PorDevolver","mayor144EnPDV","mayor144NoLlegado"],preventivasCriticas=CATEGORIAS_PREVENTIVO_CRITICO_V2;return casos.some(c=>{if(pdv&&clavePdvVenceV2(c.pdv)!==clavePdvVenceV2(pdv))return false;const tipo=String(c.categoria||"");if(soloVencenHoyV2&&!coincideVenceHoyV2(x,c))return false;if(!categoria)return true;if(categoria==="totalCasos"||categoria==="guiasUnicas")return !["enColaLarga","brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(tipo);if(categoria==="totalCritico")return criticas.includes(tipo);if(categoria==="totalPreventivoCritico")return preventivasCriticas.includes(tipo);if(categoria===CATEGORIA_VENCE_HOY_V2)return coincideVenceHoyV2(x,c);return tipo===categoria||(categoria==="mayor144NoLlegado"&&tipo==="brecha144a168NoLlegado")})}
 
 
   function cargarFiltrosPDV(){llenarMulti("fEscaneoExportacion",guias.map(x=>x.tipoEscaneoExportacion),"Todos los escaneos (Exportación)");llenarMulti("fEscaneo",guias.map(x=>x.tipoEscaneoReciente),"Todos los escaneos recientes");llenarMulti("fRegion",guias.map(x=>x.region),"Todas las regiones");const tipos=[];guias.forEach(x=>String(x.tipo||"").split(/\n+/).map(v=>v.trim()).filter(Boolean).forEach(v=>tipos.push(v)));llenarMulti("fEstado",["PENDIENTE","EN PROCESO","FINALIZADO"],"Todos los estados");llenarMulti("fComentario",["CON COMENTARIO","SIN COMENTARIO"],"Comentario compartido");llenarMulti("fTipo",tipos,"Todos los tipos")}
@@ -704,7 +705,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
   function toggleMulti(id,event){event.stopPropagation();const menu=document.getElementById(id+"Menu"),abrir=!menu.classList.contains("open");cerrarMultis();if(abrir){menu.classList.add("open");document.getElementById(id+"Button").classList.add("active")}}
   function cerrarMultis(){document.querySelectorAll(".multi-menu.open").forEach(x=>x.classList.remove("open"));document.querySelectorAll(".multi-trigger.active").forEach(x=>x.classList.remove("active"))}
   function limpiarMulti(id){document.querySelectorAll("#"+id+"Menu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti(id);filtrar()}
-  function limpiarFiltros(){limpiarListaGuias('gestion',false);limpiarEntradaExportacion('fEntrada',false);limpiarFechaExportacion('fFechaExportacion',false);limpiarFiltroExcelMultiple('fEscaneoExportacion');limpiarFiltroExcelMultiple('fActualizacion');document.querySelectorAll("#fEscaneoMenu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti("fEscaneo");document.querySelectorAll("#fRegionMenu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti("fRegion");document.getElementById("buscar").value="";["fEstado","fComentario","fTipo"].forEach(id=>{document.querySelectorAll("#"+id+"Menu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti(id)});filtroResumenActivo=null;actualizarChipResumen();renderResumen();cerrarMultis();filtrar()}
+  function limpiarFiltros(){limpiarListaGuias('gestion',false);limpiarEntradaExportacion('fEntrada',false);limpiarFechaExportacion('fFechaExportacion',false);limpiarFiltroExcelMultiple('fEscaneoExportacion');limpiarFiltroExcelMultiple('fActualizacion');document.querySelectorAll("#fEscaneoMenu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti("fEscaneo");document.querySelectorAll("#fRegionMenu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti("fRegion");document.getElementById("buscar").value="";["fEstado","fComentario","fTipo"].forEach(id=>{document.querySelectorAll("#"+id+"Menu input[type=checkbox]").forEach(x=>x.checked=false);actualizarEtiquetaMulti(id)});soloVencenHoyV2=false;actualizarBotonVencenHoyV2();filtroResumenActivo=null;actualizarChipResumen();renderResumen();cerrarMultis();filtrar()}
   function filtrar(){const escaneosExportacion=valoresMulti('fEscaneoExportacion');const actualizaciones=valoresMulti('fActualizacion');const escaneosRecientes=valoresMulti("fEscaneo");const regionesGestion=valoresMulti("fRegion");const q=document.getElementById("buscar").value.trim().toLowerCase(),estados=valoresMulti("fEstado"),comentarios=valoresMulti("fComentario"),tipos=valoresMulti("fTipo");filtradas=guias.filter(x=>{const textoTipo=String(x.tipo||"").toUpperCase(),estadoComentario=String(x.comentarioEncargadoPDV||"").trim()?"CON COMENTARIO":"SIN COMENTARIO";return coincideListaGuias(x,'gestion')&&coincideEntradaExportacion(x,'fEntrada')&&coincideFechaExportacion(x,'fFechaExportacion')&&(!escaneosExportacion.length||escaneosExportacion.includes(String(x.tipoEscaneoExportacion||"")))&&(!actualizaciones.length||actualizaciones.includes(estadoActualizacionGuia(x)))&&(!escaneosRecientes.length||escaneosRecientes.includes(String(x.tipoEscaneoReciente||"")))&&(!regionesGestion.length||regionesGestion.includes(String(x.region||"")))&&coincideFiltroResumen(x)&&(!q||String(x.guia).toLowerCase().includes(q))&&(!estados.length||estados.includes(estado(x)))&&(!comentarios.length||comentarios.includes(estadoComentario))&&(!tipos.length||tipos.some(t=>textoTipo.includes(t.toUpperCase())))});renderGuias();actualizarTarjetas()}
 
   function formatearTipo(tipo){return String(tipo||"").split(/\n\s*\n/).map(bloque=>{const lineas=bloque.split(/\n+/).map(v=>v.trim()).filter(Boolean);if(!lineas.length)return "";return `<div class="type-block"><div class="type-title">${esc(lineas[0])}</div>${lineas[1]?`<span class="type-value">${esc(lineas[1])}</span>`:""}${lineas.slice(2).map(v=>`<span class="type-detail">${esc(v)}</span>`).join("")}</div>`}).join("")}
@@ -731,7 +732,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
   function mostrarQR(guia){document.getElementById("qrDistrito").hidden=true;document.getElementById("qrDistrito").textContent="";const c=document.getElementById("qr");c.innerHTML="";document.getElementById("qrNumero").textContent=guia;if(typeof QRCode!=="undefined")new QRCode(c,{text:String(guia),width:220,height:220,correctLevel:QRCode.CorrectLevel.H});document.getElementById("qrModal").style.display="flex"}function cerrarQR(){document.getElementById("qrModal").style.display="none"}
   function copiarGuia(guia){const texto=String(guia||"").trim();if(!texto){toast("No existe una guía para copiar.",false);return}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(texto).then(()=>toast("Guía "+texto+" copiada.",true)).catch(()=>copiarGuiaAlternativo(texto));return}copiarGuiaAlternativo(texto)}
   function copiarGuiaAlternativo(texto){const campo=document.createElement("textarea");campo.value=texto;campo.setAttribute("readonly","");campo.style.position="fixed";campo.style.opacity="0";document.body.appendChild(campo);campo.select();campo.setSelectionRange(0,texto.length);let copiado=false;try{copiado=document.execCommand("copy")}catch(e){copiado=false}document.body.removeChild(campo);toast(copiado?"Guía "+texto+" copiada.":"No se pudo copiar la guía.",copiado)}
-  function salir(){const t=token;limpiarSesion();google.script.run.cerrarSesion(t);mostrarLogin()}function limpiarSesion(){token="";sesion=null;sessionStorage.removeItem("tokenGuiasSupabaseReplica");limpiarArchivoExcel(true)}
+  function salir(){const t=token;limpiarSesion();google.script.run.cerrarSesion(t);mostrarLogin()}function limpiarSesion(){soloVencenHoyV2=false;actualizarBotonVencenHoyV2();token="";sesion=null;sessionStorage.removeItem("tokenGuiasSupabaseReplica");limpiarArchivoExcel(true)}
   function mostrarLoading(si,t){document.getElementById("loadingText").textContent=t||"Procesando...";document.getElementById("loading").style.display=si?"flex":"none"}function manejarError(e){mostrarLoading(false);const t=errorTexto(e);toast(t,false);if(/sesión|sesion/i.test(t)){limpiarSesion();mostrarLogin()}}
   function toast(t,ok){const e=document.getElementById("toast");e.textContent=t;e.className="toast "+(ok?"ok":"bad");e.style.display="block";clearTimeout(e._timer);e._timer=setTimeout(()=>e.style.display="none",4200)}function errorTexto(e){return e&&e.message?e.message:"Ocurrió un error."}function num(v){return Number(v||0).toLocaleString("es-PE")}
   function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}function escJs(v){return String(v||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/[\r\n]/g," ")}
@@ -965,6 +966,7 @@ function renderResumen(){
  const body=document.getElementById('resumenBody'),filas=(resumen.filas||[]).slice().sort((a,b)=>{const ra=regionResumen(a),rb=regionResumen(b);return ra.orden-rb.orden||ra.key.localeCompare(rb.key)||String(a.area||'').localeCompare(String(b.area||''))||a.pdv.localeCompare(b.pdv);});
  const admin=typeof filaResumen==='function',cols=document.querySelectorAll('#tablaResumenV2 colgroup col').length,grupos=new Map();
  actualizarVencimientosHoyV2(filas,guias);
+ if(soloVencenHoyV2){const visibles=filas.filter(x=>contarVenceHoyV2([x])>0);filas.splice(0,filas.length,...visibles);}
  let pdvRows=[];
  if(!admin){const anterior=resumen.filas;resumen.filas=filas;renderResumenAnterior();pdvRows=[...body.children];resumen.filas=anterior;}
  body.replaceChildren();filas.forEach((x,i)=>{const k=regionResumen(x).key;if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push({x,i});});
@@ -983,7 +985,10 @@ function renderResumen(){
   }
   body.appendChild(subtotalGrupoResumen(items,'SUBTOTAL REGIÓN · '+key,admin,'region-subtotal'));
  });
- if(admin&&resumen.total)body.appendChild(filaResumen(resumen.total,true));
+ if(admin&&resumen.total){
+  if(!soloVencenHoyV2)body.appendChild(filaResumen(resumen.total,true));
+  else{const total={pdv:'TOTAL'};for(const k of ['despachosAyer',...COLUMNAS_V2,'total','totalCritico'])total[k]=filas.reduce((n,x)=>n+Number(x[k]||0),0);total.guiasUnicas=new Set(filas.flatMap(x=>x.guiasIds||[])).size;body.appendChild(filaResumen(total,true));}
+ }
  if(!filas.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=cols;td.textContent='No existen PDV para los filtros seleccionados.';tr.appendChild(td);body.appendChild(tr);}
  actualizarSelectorResumenCriticoPdv(filas);
 }
@@ -1242,7 +1247,7 @@ function totalPreventivoCriticoV2(x){return CATEGORIAS_PREVENTIVO_CRITICO_V2.red
 
 // Vencimientos operativos de hoy, con reloj Perú (UTC-5), sin consultar Supabase.
 const CATEGORIA_VENCE_HOY_V2='venceHoy1730';
-ETIQUETAS_RESUMEN[CATEGORIA_VENCE_HOY_V2]='Vencen hoy hasta 17:30 · Preventivos + críticos';
+ETIQUETAS_RESUMEN[CATEGORIA_VENCE_HOY_V2]='Críticos + preventivos que vencen hoy hasta 17:30 · Brecha 120 H / Cola larga 600 H';
 let vencimientosHoyPorPdvV2=new Map(), vencimientosHoyPorRegistroV2=new WeakMap();
 function fechaVencimientoMsV2(valor){
  if(valor instanceof Date)return valor.getTime();
@@ -1251,7 +1256,7 @@ function fechaVencimientoMsV2(valor){
  if(/^\d{4,6}(?:[.,]\d+)?$/.test(s))return Date.UTC(1899,11,30)+Math.round(Number(s.replace(',','.'))*86400)*1000+5*3600000;
  let m=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
  if(m){const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1],+m[4]||0,+m[5]||0,+m[6]||0));return d.getUTCFullYear()===+m[3]&&d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[1]&&(+m[4]||0)<24&&(+m[5]||0)<60&&(+m[6]||0)<60?+d+5*3600000:NaN;}
- if(/^\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?$/.test(s))return Date.parse(s.replace(' ','T')+(s.length===10?'T00:00:00':'')+'-05:00');
+ if(/^\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?)?$/.test(s))return Date.parse(s.replace(' ','T')+(s.length===10?'T00:00:00':'')+'-05:00');
  return Date.parse(s);
 }
 function ventanaVenceHoyV2(ahora=Date.now()){
@@ -1260,23 +1265,29 @@ function ventanaVenceHoyV2(ahora=Date.now()){
 }
 function clavePdvVenceV2(pdv){return String(pdv||'').trim().toUpperCase().replace(/\.PDV$/i,'');}
 function fechaTrackPorPdvV2(x,pdv){
- const key=String(pdv||'').trim().toUpperCase();
- if(Array.isArray(x.fechasTrackBreakV2))return x.fechasTrackBreakV2.find(r=>r.pdv===key)?.fecha||'';
+ const key=clavePdvVenceV2(pdv);
+ if(Array.isArray(x.fechasTrackBreakV2))return x.fechasTrackBreakV2.find(r=>clavePdvVenceV2(r.pdv)===key)?.fecha||'';
  return x.fechaTrackBreakV2||'';
 }
 function fechaOperacionVisibleV2(x){
  const tieneBrecha=Array.isArray(x.casosResumen)&&x.casosResumen.some(c=>String(c.categoria||'').startsWith('brecha')||String(c.categoria||'').startsWith('mayor144'));
  return tieneBrecha?(x.fechaTrackBreakV2||''):x.ultimaOperacion;
 }
+// Prioridad de trabajo: todos los críticos actuales + preventivos que vencen hoy hasta 17:30.
+const CASOS_CRITICOS_VENCE_V2=new Set(['h720NoDevuelto','h720PorDevolver','mayor144EnPDV','mayor144NoLlegado']);
+const CASOS_BRECHA_VENCE_V2=new Set(['brecha96a120','brecha96NoLlegado']);
+const CASOS_COLA_VENCE_V2=/^h576a600(NoDevuelto|PorDevolver)$/;
 function casoVenceHoyV2(x,c,ventana){
  const cat=String(c.categoria||'');
- if(!CATEGORIAS_PREVENTIVO_CRITICO_V2.includes(cat))return false;
+ // Un crítico no deja de ser prioritario por haber vencido ayer ni por faltar su fecha de origen.
+ if(CASOS_CRITICOS_VENCE_V2.has(cat))return true;
  const coincide=(fecha,horas)=>{const vence=fechaVencimientoMsV2(fecha)+horas*3600000;return Number.isFinite(vence)&&vence>=ventana.inicio&&vence<=ventana.fin;};
- if(!cat.startsWith('h'))return coincide(fechaTrackPorPdvV2(x,c.pdv),120);
- const devolucion=cat.endsWith('NoDevuelto')?'NO':'POR';
- // Misma fecha por PDV y estado de devolución que usa la clasificación V2.
- if(Array.isArray(x.colaV2))return x.colaV2.some(k=>clavePdvVenceV2(k.pdv)===clavePdvVenceV2(c.pdv)&&k.devolucion===devolucion&&coincide(k.fechaEntradaCola||x.tiempoEntradaExportacion,600));
- return coincide(x.tiempoEntradaExportacion,600);
+ if(CASOS_BRECHA_VENCE_V2.has(cat))return coincide(fechaTrackPorPdvV2(x,c.pdv),120);
+ const match=cat.match(CASOS_COLA_VENCE_V2);if(!match)return false;
+ const devolucion=match[1]==='NoDevuelto'?'NO':'POR';
+ const cola=Array.isArray(x.colaV2)?x.colaV2.filter(k=>clavePdvVenceV2(k.pdv)===clavePdvVenceV2(c.pdv)&&String(k.devolucion||'').trim().toUpperCase()===devolucion):[];
+ // Fecha de entrada de Exportación por caso; la fecha general se usa si no hay una específica.
+ return Array.isArray(x.colaV2)&&x.colaV2.length?cola.some(k=>coincide(k.fechaEntradaCola||x.tiempoEntradaExportacion,600)):coincide(x.tiempoEntradaExportacion,600);
 }
 function actualizarVencimientosHoyV2(filas,registros,ahora=Date.now()){
  const ventana=ventanaVenceHoyV2(ahora),porPdv=new Map(filas.map(x=>[clavePdvVenceV2(x.pdv),new Set()])),porRegistro=new WeakMap();
@@ -1285,7 +1296,7 @@ function actualizarVencimientosHoyV2(filas,registros,ahora=Date.now()){
   const guia=String(x.guia||'').trim().toUpperCase();if(!guia)continue;
   for(const c of (Array.isArray(x.casosResumen)?x.casosResumen:[])){
    const pdv=clavePdvVenceV2(c.pdv);if(!porPdv.has(pdv)||!casoVenceHoyV2(x,c,ventana))continue;
-   porPdv.get(pdv).add(guia);if(!porRegistro.has(x))porRegistro.set(x,new Set());porRegistro.get(x).add(pdv);
+   porPdv.get(pdv).add(guia);if(!porRegistro.has(x))porRegistro.set(x,new Set());porRegistro.get(x).add(pdv+"|"+String(c.categoria||""));
   }
  }
  vencimientosHoyPorPdvV2=porPdv;vencimientosHoyPorRegistroV2=porRegistro;
@@ -1293,7 +1304,11 @@ function actualizarVencimientosHoyV2(filas,registros,ahora=Date.now()){
 function contarVenceHoyV2(filas){
  const ids=new Set();for(const x of filas){for(const g of vencimientosHoyPorPdvV2.get(clavePdvVenceV2(x.pdv))||[])ids.add(g);}return ids.size;
 }
-function coincideVenceHoyV2(x,c){return CATEGORIAS_PREVENTIVO_CRITICO_V2.includes(String(c.categoria||''))&&!!vencimientosHoyPorRegistroV2.get(x)?.has(clavePdvVenceV2(c.pdv));}
+function coincideVenceHoyV2(x,c){return !!vencimientosHoyPorRegistroV2.get(x)?.has(clavePdvVenceV2(c.pdv)+"|"+String(c.categoria||""));}
+let soloVencenHoyV2=false;
+function actualizarBotonVencenHoyV2(){const b=document.getElementById('btnSoloVencenHoy');if(!b)return;b.classList.toggle('active',soloVencenHoyV2);b.setAttribute('aria-pressed',String(soloVencenHoyV2));b.textContent=(soloVencenHoyV2?'✓ ':'')+'Solo vencen hoy hasta 17:30';}
+function guiaVenceHoyVisibleV2(x){return !!vencimientosHoyPorRegistroV2.get(x)?.size;}
+function alternarSoloVencenHoyV2(){soloVencenHoyV2=!soloVencenHoyV2;filtroResumenActivo=null;actualizarBotonVencenHoyV2();actualizarChipResumen();renderResumen();filtrar();}
 
 const CATEGORIAS_CRITICAS_PDV=[
  {categoria:'h720NoDevuelto',etiqueta:'Cola larga crítica en PDV',clase:'queue'},

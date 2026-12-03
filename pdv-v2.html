@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261127-cobertura-permisos-1113"></script>
+<script src="./bridge.js?v=20261202-track-break-fecha-v23"></script>
 <link rel="stylesheet" href="./sla-paquetes.css?v=20261029-pdv-local-1">
   <base target="_top">
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -708,7 +708,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
   function filtrar(){const escaneosExportacion=valoresMulti('fEscaneoExportacion');const actualizaciones=valoresMulti('fActualizacion');const escaneosRecientes=valoresMulti("fEscaneo");const regionesGestion=valoresMulti("fRegion");const q=document.getElementById("buscar").value.trim().toLowerCase(),estados=valoresMulti("fEstado"),comentarios=valoresMulti("fComentario"),tipos=valoresMulti("fTipo");filtradas=guias.filter(x=>{const textoTipo=String(x.tipo||"").toUpperCase(),estadoComentario=String(x.comentarioEncargadoPDV||"").trim()?"CON COMENTARIO":"SIN COMENTARIO";return coincideListaGuias(x,'gestion')&&coincideEntradaExportacion(x,'fEntrada')&&coincideFechaExportacion(x,'fFechaExportacion')&&(!escaneosExportacion.length||escaneosExportacion.includes(String(x.tipoEscaneoExportacion||"")))&&(!actualizaciones.length||actualizaciones.includes(estadoActualizacionGuia(x)))&&(!escaneosRecientes.length||escaneosRecientes.includes(String(x.tipoEscaneoReciente||"")))&&(!regionesGestion.length||regionesGestion.includes(String(x.region||"")))&&coincideFiltroResumen(x)&&(!q||String(x.guia).toLowerCase().includes(q))&&(!estados.length||estados.includes(estado(x)))&&(!comentarios.length||comentarios.includes(estadoComentario))&&(!tipos.length||tipos.some(t=>textoTipo.includes(t.toUpperCase())))});renderGuias();actualizarTarjetas()}
 
   function formatearTipo(tipo){return String(tipo||"").split(/\n\s*\n/).map(bloque=>{const lineas=bloque.split(/\n+/).map(v=>v.trim()).filter(Boolean);if(!lineas.length)return "";return `<div class="type-block"><div class="type-title">${esc(lineas[0])}</div>${lineas[1]?`<span class="type-value">${esc(lineas[1])}</span>`:""}${lineas.slice(2).map(v=>`<span class="type-detail">${esc(v)}</span>`).join("")}</div>`}).join("")}
-  function formatearUltimaActualizacion(x){const fechaLeida=fechaEscaneoValida(x.ultimaOperacion),fecha=fechaLeida?formatearFechaExcel(fechaLeida):String(x.ultimaOperacion||"").trim(),escaneo=String(x.tipoEscaneoReciente||"").trim(),repartidor=empleadoEntregaVisible(x,"repartidor");return `${fecha?`<div class="update-date">${esc(fecha)}</div>`:'<div class="update-empty">Sin fecha de actualización</div>'}${escaneo?`<span class="update-scan">${esc(escaneo)}</span>`:'<span class="update-scan update-empty">Sin tipo de escaneo</span>'}<span class="update-driver"><b>Repartidor:</b> ${esc(estadoSinEmpleadoEntrega(x.tipoEscaneoExportacion)?"":(repartidor||"Sin dato"))}</span>${bloqueEscaneoExportacion(x)}`}
+  function formatearUltimaActualizacion(x){const fechaLeida=fechaEscaneoValida(fechaOperacionVisibleV2(x)),fecha=fechaLeida?formatearFechaExcel(fechaLeida):String(fechaOperacionVisibleV2(x)||"").trim(),escaneo=String(x.tipoTrackBreakV2||x.tipoEscaneoReciente||"").trim(),repartidor=empleadoEntregaVisible(x,"repartidor");return `${fecha?`<div class="update-date">${esc(fecha)}</div>`:'<div class="update-empty">Sin fecha de actualización</div>'}${escaneo?`<span class="update-scan">${esc(escaneo)}</span>`:'<span class="update-scan update-empty">Sin tipo de escaneo</span>'}<span class="update-driver"><b>Repartidor:</b> ${esc(estadoSinEmpleadoEntrega(x.tipoEscaneoExportacion)?"":(repartidor||"Sin dato"))}</span>${bloqueEscaneoExportacion(x)}`}
 
   function formatearDestinoGestion(x){return `<div><b>Departamento:</b> ${esc(x.dpto||"")}</div><div><b>Provincia:</b> ${esc(x.prov||"")}</div><div><b>Distrito:</b> ${esc(x.dsto||"")}</div>`;}
   function renderGuias(){actualizarEstadoListaGuias('gestion');
@@ -1105,7 +1105,7 @@ function fechaEscaneoValida(valor){
  return parsearFechaExcel(valor);
 }
 function estadoActualizacionGuia(x){
- const original=fechaEscaneoValida(x.fechaUltimaActualizacion||x.ultimaOperacion),reciente=fechaEscaneoValida(x.fechaEscaneoExportacion);
+ const original=fechaEscaneoValida(x.fechaUltimaActualizacion||fechaOperacionVisibleV2(x)),reciente=fechaEscaneoValida(x.fechaEscaneoExportacion);
  return original&&reciente&&reciente.getTime()>original.getTime()?'ACTUALIZADO':'PENDIENTE DE ACTUALIZAR';
 }
 function bloqueEscaneoExportacion(x){
@@ -1259,11 +1259,20 @@ function ventanaVenceHoyV2(ahora=Date.now()){
  return {inicio,fin:inicio+17.5*3600000};
 }
 function clavePdvVenceV2(pdv){return String(pdv||'').trim().toUpperCase().replace(/\.PDV$/i,'');}
+function fechaTrackPorPdvV2(x,pdv){
+ const key=String(pdv||'').trim().toUpperCase();
+ if(Array.isArray(x.fechasTrackBreakV2))return x.fechasTrackBreakV2.find(r=>r.pdv===key)?.fecha||'';
+ return x.fechaTrackBreakV2||'';
+}
+function fechaOperacionVisibleV2(x){
+ const tieneBrecha=Array.isArray(x.casosResumen)&&x.casosResumen.some(c=>String(c.categoria||'').startsWith('brecha')||String(c.categoria||'').startsWith('mayor144'));
+ return tieneBrecha?(x.fechaTrackBreakV2||''):x.ultimaOperacion;
+}
 function casoVenceHoyV2(x,c,ventana){
  const cat=String(c.categoria||'');
  if(!CATEGORIAS_PREVENTIVO_CRITICO_V2.includes(cat))return false;
  const coincide=(fecha,horas)=>{const vence=fechaVencimientoMsV2(fecha)+horas*3600000;return Number.isFinite(vence)&&vence>=ventana.inicio&&vence<=ventana.fin;};
- if(!cat.startsWith('h'))return coincide(x.ultimaOperacion,120);
+ if(!cat.startsWith('h'))return coincide(fechaTrackPorPdvV2(x,c.pdv),120);
  const devolucion=cat.endsWith('NoDevuelto')?'NO':'POR';
  // Misma fecha por PDV y estado de devolución que usa la clasificación V2.
  if(Array.isArray(x.colaV2))return x.colaV2.some(k=>clavePdvVenceV2(k.pdv)===clavePdvVenceV2(c.pdv)&&k.devolucion===devolucion&&coincide(k.fechaEntradaCola||x.tiempoEntradaExportacion,600));
@@ -1376,7 +1385,7 @@ function subtotalGrupoResumen(items,nombre,admin,clase){
 function mostrarEstadoV2(info){
  const el=document.getElementById('gestionV2Status');if(!el||!info)return;
  const fecha=new Date(info.calculadoEn).toLocaleString('es-PE',{timeZone:'America/Lima'});
- el.textContent='Cálculo: '+fecha+' · Hora de Perú. '+(info.sinEntrada||info.sinEstado?`Cola larga sin clasificar: ${info.sinEntrada||0} guías sin entrada válida y ${info.sinEstado||0} sin estado de devolución. Revise Tiempo de entrada e Identificación de transferencia y devolución en Exportación y vuelva a guardar.`:'Cola larga derivada de Exportación: 576 a <600 H preventiva desde Tiempo de entrada. Brecha: 96 a <120 H preventiva y ≥120 H crítica desde Último tiempo de funcionamiento.');
+ el.textContent='Cálculo: '+fecha+' · Hora de Perú. '+(info.sinFechaTrackBreak?('Brecha: '+info.sinFechaTrackBreak+' guías sin fecha Track Break independiente. Vuelve a cargar Track Break y guardar/publicar las fuentes; no se usa la fecha de Exportación para calcular vencimientos. '):'')+(info.sinEntrada||info.sinEstado?`Cola larga sin clasificar: ${info.sinEntrada||0} guías sin entrada válida y ${info.sinEstado||0} sin estado de devolución. Revise Tiempo de entrada e Identificación de transferencia y devolución en Exportación y vuelva a guardar.`:'Cola larga derivada de Exportación: 576 a <600 H preventiva desde Tiempo de entrada. Brecha: 96 a <120 H preventiva y ≥120 H crítica desde Último tiempo de funcionamiento.');
 }
 function actualizarClasificacionV2(){
  if(!sesion||!window.refrescarGestionV2)return;

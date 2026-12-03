@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261202-V18-20-VENCE-HOY-1730"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261202-V18-21-FECHA-TRACK-BREAK"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261127-cobertura-permisos-1113"></script>
+<script src="./bridge.js?v=20261202-track-break-fecha-v23"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261202-V18-20-VENCE-HOY-1730</title><meta name="app-build" content="20261202-V18-20-VENCE-HOY-1730">
+  <title>Gestión de guías V2 · 20261202-V18-21-FECHA-TRACK-BREAK</title><meta name="app-build" content="20261202-V18-21-FECHA-TRACK-BREAK">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -715,7 +715,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.19 <span class="build-stamp" id="buildStamp">Edición 20261202-V18-20-VENCE-HOY-1730</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.19 <span class="build-stamp" id="buildStamp">Edición 20261202-V18-21-FECHA-TRACK-BREAK</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -2931,7 +2931,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     return String(tipo||"").split(/\n\s*\n/).map(bloque=>{const lineas=bloque.split(/\n+/).map(v=>v.trim()).filter(Boolean);if(!lineas.length)return "";return `<div class="type-block"><div class="type-title">${esc(lineas[0])}</div>${lineas[1]?`<span class="type-value">${esc(lineas[1])}</span>`:""}${lineas.slice(2).map(v=>`<span class="type-detail">${esc(v)}</span>`).join("")}</div>`;}).join("");
   }
 
-  function formatearUltimaActualizacion(x){const fechaLeida=fechaEscaneoValida(x.ultimaOperacion),fecha=fechaLeida?formatearFechaExcel(fechaLeida):String(x.ultimaOperacion||"").trim(),escaneo=String(x.tipoEscaneoReciente||"").trim(),repartidor=empleadoEntregaVisible(x,"repartidor");return `${fecha?`<div class="update-date">${esc(fecha)}</div>`:'<div class="update-empty">Sin fecha de actualización</div>'}${escaneo?`<span class="update-scan">${esc(escaneo)}</span>`:'<span class="update-scan update-empty">Sin tipo de escaneo</span>'}<span class="update-driver"><b>Repartidor:</b> ${esc(estadoSinEmpleadoEntrega(x.tipoEscaneoExportacion)?"":(repartidor||"Sin dato"))}</span>${bloqueEscaneoExportacion(x)}`;}
+  function formatearUltimaActualizacion(x){const fechaLeida=fechaEscaneoValida(fechaOperacionVisibleV2(x)),fecha=fechaLeida?formatearFechaExcel(fechaLeida):String(fechaOperacionVisibleV2(x)||"").trim(),escaneo=String(x.tipoTrackBreakV2||x.tipoEscaneoReciente||"").trim(),repartidor=empleadoEntregaVisible(x,"repartidor");return `${fecha?`<div class="update-date">${esc(fecha)}</div>`:'<div class="update-empty">Sin fecha de actualización</div>'}${escaneo?`<span class="update-scan">${esc(escaneo)}</span>`:'<span class="update-scan update-empty">Sin tipo de escaneo</span>'}<span class="update-driver"><b>Repartidor:</b> ${esc(estadoSinEmpleadoEntrega(x.tipoEscaneoExportacion)?"":(repartidor||"Sin dato"))}</span>${bloqueEscaneoExportacion(x)}`;}
 
   function formatearDestinoGestion(x){return `<div><b>Departamento:</b> ${esc(x.dpto||"")}</div><div><b>Provincia:</b> ${esc(x.prov||"")}</div><div><b>Distrito:</b> ${esc(x.dsto||"")}</div>`;}
   function claveComentarioDetalle(comentario){return String(comentario||"").normalize("NFC").trim().replace(/\s+/g," ").toLocaleLowerCase("es");}
@@ -3884,7 +3884,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     try{
       if(!window.XlsxResumenV2||typeof window.XlsxResumenV2.generarLibroDesdeTabla!=="function")throw new Error("No se cargó el generador XLSX actualizado. Reemplace también xlsx-resumen.js en el repositorio.");
       const encabezados=["GUIAS A REVISAR","ENCARGADO","PDV","DEPARTAMENTO","PROVINCIA","DISTRITO","AREA ASIGNADA","FECHA Y HORA DE REVISIÓN","ESTADO DE REVISIÓN","TIPO DE REVISIÓN","COMENTARIO","SE CERRO EL CASO?","TIEMPO DE ENTRADA","ÚLTIMA FECHA Y HORA DE OPERACIÓN","TIPO DE ESCANEO MÁS RECIENTE","COMENTARIO DE GESTIÓN · ENCARGADO","FECHA DEL COMENTARIO DE GESTIÓN","DESCARGA PDV","DÍAS DESDE DESCARGA PDV"];
-      const filas=filtradas.map(x=>[x.guia,x.encargado,pdvsEnAlcanceSeleccionado(x).join(", "),x.dpto,x.prov,x.dsto,x.area,x.fecha,x.estado,x.tipo,x.comentario,x.cerro,formatearFechaEntradaExcelDescarga(x.tiempoEntradaExportacion),x.ultimaOperacion,x.tipoEscaneoReciente,x.comentarioGestionEncargado,x.comentarioGestionActualizadoEn,x.descargaPdv?x.descargaPdv.slice(8,10)+"/"+x.descargaPdv.slice(5,7)+"/"+x.descargaPdv.slice(0,4)+(x.descargaPdv.slice(11,19)==="00:00:00"?"":" "+x.descargaPdv.slice(11,19)):"",diasDesdeDescargaPdv(x)===null?"":Number(diasDesdeDescargaPdv(x).toFixed(2))]);
+      const filas=filtradas.map(x=>[x.guia,x.encargado,pdvsEnAlcanceSeleccionado(x).join(", "),x.dpto,x.prov,x.dsto,x.area,x.fecha,x.estado,x.tipo,x.comentario,x.cerro,formatearFechaEntradaExcelDescarga(x.tiempoEntradaExportacion),fechaOperacionVisibleV2(x),x.tipoTrackBreakV2||x.tipoEscaneoReciente,x.comentarioGestionEncargado,x.comentarioGestionActualizadoEn,x.descargaPdv?x.descargaPdv.slice(8,10)+"/"+x.descargaPdv.slice(5,7)+"/"+x.descargaPdv.slice(0,4)+(x.descargaPdv.slice(11,19)==="00:00:00"?"":" "+x.descargaPdv.slice(11,19)):"",diasDesdeDescargaPdv(x)===null?"":Number(diasDesdeDescargaPdv(x).toFixed(2))]);
       const anchos=[22,24,16,22,22,22,20,23,20,30,44,20,24,26,34,44,25,22,22];
       const resumenCriticoPorPdv=construirResumenCriticoComentarioPorPdv();document.querySelectorAll("#resumenBody tr[data-excel-pdv]").forEach(fila=>{const celda=fila.querySelector(".comment-col");if(celda)celda.dataset.excelCriticalSummary=textoResumenCriticoComentarioExcel(resumenCriticoPorPdv.get(clavePdvCriticoComentario(fila.dataset.excelPdv))||[]);});
       const bytes=window.XlsxResumenV2.generarLibroDesdeTabla(tabla,{encabezados,filas,anchos},construirResumenComentarioExcel()),blob=new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -4306,7 +4306,7 @@ function fechaEscaneoValida(valor){
  return parsearFechaExcel(valor);
 }
 function estadoActualizacionGuia(x){
- const original=fechaEscaneoValida(x.fechaUltimaActualizacion||x.ultimaOperacion),reciente=fechaEscaneoValida(x.fechaEscaneoExportacion);
+ const original=fechaEscaneoValida(x.fechaUltimaActualizacion||fechaOperacionVisibleV2(x)),reciente=fechaEscaneoValida(x.fechaEscaneoExportacion);
  return original&&reciente&&reciente.getTime()>original.getTime()?'ACTUALIZADO':'PENDIENTE DE ACTUALIZAR';
 }
 function bloqueEscaneoExportacion(x){
@@ -4501,11 +4501,20 @@ function ventanaVenceHoyV2(ahora=Date.now()){
  return {inicio,fin:inicio+17.5*3600000};
 }
 function clavePdvVenceV2(pdv){return String(pdv||'').trim().toUpperCase().replace(/\.PDV$/i,'');}
+function fechaTrackPorPdvV2(x,pdv){
+ const key=String(pdv||'').trim().toUpperCase();
+ if(Array.isArray(x.fechasTrackBreakV2))return x.fechasTrackBreakV2.find(r=>r.pdv===key)?.fecha||'';
+ return x.fechaTrackBreakV2||'';
+}
+function fechaOperacionVisibleV2(x){
+ const tieneBrecha=Array.isArray(x.casosResumen)&&x.casosResumen.some(c=>String(c.categoria||'').startsWith('brecha')||String(c.categoria||'').startsWith('mayor144'));
+ return tieneBrecha?(x.fechaTrackBreakV2||''):x.ultimaOperacion;
+}
 function casoVenceHoyV2(x,c,ventana){
  const cat=String(c.categoria||'');
  if(!CATEGORIAS_PREVENTIVO_CRITICO_V2.includes(cat))return false;
  const coincide=(fecha,horas)=>{const vence=fechaVencimientoMsV2(fecha)+horas*3600000;return Number.isFinite(vence)&&vence>=ventana.inicio&&vence<=ventana.fin;};
- if(!cat.startsWith('h'))return coincide(x.ultimaOperacion,120);
+ if(!cat.startsWith('h'))return coincide(fechaTrackPorPdvV2(x,c.pdv),120);
  const devolucion=cat.endsWith('NoDevuelto')?'NO':'POR';
  // Misma fecha por PDV y estado de devolución que usa la clasificación V2.
  if(Array.isArray(x.colaV2))return x.colaV2.some(k=>clavePdvVenceV2(k.pdv)===clavePdvVenceV2(c.pdv)&&k.devolucion===devolucion&&coincide(k.fechaEntradaCola||x.tiempoEntradaExportacion,600));
@@ -4577,7 +4586,7 @@ function subtotalGrupoResumen(items,nombre,admin,clase){
 function mostrarEstadoV2(info){
  const el=document.getElementById('gestionV2Status');if(!el||!info)return;
  const fecha=new Date(info.calculadoEn).toLocaleString('es-PE',{timeZone:'America/Lima'});
- el.textContent='Cálculo: '+fecha+' · Hora de Perú. '+(info.sinEntrada||info.sinEstado?`Cola larga sin clasificar: ${info.sinEntrada||0} guías sin entrada válida y ${info.sinEstado||0} sin estado de devolución. Revise Tiempo de entrada e Identificación de transferencia y devolución en Exportación y vuelva a guardar.`:'Cola larga derivada de Exportación: 576 a <600 H preventiva desde Tiempo de entrada. Brecha: 96 a <120 H preventiva y ≥120 H crítica desde Último tiempo de funcionamiento.');
+ el.textContent='Cálculo: '+fecha+' · Hora de Perú. '+(info.sinFechaTrackBreak?('Brecha: '+info.sinFechaTrackBreak+' guías sin fecha Track Break independiente. Vuelve a cargar Track Break y guardar/publicar las fuentes; no se usa la fecha de Exportación para calcular vencimientos. '):'')+(info.sinEntrada||info.sinEstado?`Cola larga sin clasificar: ${info.sinEntrada||0} guías sin entrada válida y ${info.sinEstado||0} sin estado de devolución. Revise Tiempo de entrada e Identificación de transferencia y devolución en Exportación y vuelva a guardar.`:'Cola larga derivada de Exportación: 576 a <600 H preventiva desde Tiempo de entrada. Brecha: 96 a <120 H preventiva y ≥120 H crítica desde Último tiempo de funcionamiento.');
 }
 function conservarClasificacionesComentarios(guiasNuevas){
  const anteriores=new Map((Array.isArray(guias)?guias:[]).map(x=>[claveClasificacionComentario(x.guia,x.pdv),x]));

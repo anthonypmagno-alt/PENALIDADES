@@ -1,4 +1,4 @@
-/* Facturación PDV V3.6 - resumen de compensación de incidencias. */
+/* Facturación PDV V3.7 - compensación de incidencias por distrito, PDV y agrupación. */
 (()=>{'use strict';
 const M=window.FacturacionMotor,Cloud=window.FacturacionCloud,Drafts=window.FacturacionBorradores,$=id=>document.getElementById(id),money=n=>n==null?'—':new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(n),fnum=(n,dp=2)=>n==null?'—':new Intl.NumberFormat('es-PE',{minimumFractionDigits:0,maximumFractionDigits:dp}).format(n),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),csvSafe=v=>typeof v==='string'&&/^[=+@\-\t\r]/.test(v)?"'"+v:v;
 let tariffDistricts=[],zoneRateDraft=new Map(),selectedTariffDistricts=new Set(),tariffPeriod=null,zoneSearchTimer=null,tariffImportDraft=null,tariffImportSaving=false;
@@ -344,6 +344,12 @@ function addIncidenceComparison(a,r){
   a.incidenciaCompensacion=M.money(a.incidenciaCompensacion+Number(r.incidenciaCompensacion));
  }
 }
+// Consolidar comparaciones sin perder las marcas de datos históricos desconocidos.
+function mergeIncidenceComparison(target,source){
+ if(!source||source.incUnknownCount==null||source.incUnknownMoney==null){target.incUnknownCount++;target.incUnknownMoney++;return;}
+ for(const k of ['incidenciaGuias','incidenciaSinFechas','incUnknownCount','incUnknownMoney'])target[k]+=source[k];
+ for(const k of ['netoSinIncidencia','incidenciaCompensacion'])target[k]=M.money(target[k]+source[k]);
+}
 function incidenceValues(a){return a?[a.incUnknownCount?null:a.incidenciaGuias,a.incUnknownMoney?null:a.netoSinIncidencia,a.incUnknownMoney?null:a.incidenciaCompensacion]:[null,null,null];}
 function incidenceCells(a){const [count,base,comp]=incidenceValues(a);return `<td>${fnum(count,0)}</td><td class="inc-money">${money(base)}</td><td class="inc-money ${differenceClass(comp)}">${formatDifference(comp)}</td>`;}
 // Exportar la comparación de las mismas guías, incluso en cierres históricos y ZIP.
@@ -396,12 +402,13 @@ function updateSummarySelectionUI(){
  }
 }
 // Agrupación a partir de las mismas filas del resumen filtrado. No sumamos promedio de promedios.
-function summarizeByPDV(summary,overrideSim,getApproval=approvalFor){
+function summarizeByPDV(summary,overrideSim,getApproval=approvalFor,incidenceGroups=null){
  const groups=new Map();
  for(const g of summary){
   let x=groups.get(g.pdv);
-  if(!x){x={pdv:g.pdv,districts:new Set(),guias:0,hours:0,ok:0,pending:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0};groups.set(g.pdv,x);}
+  if(!x){x={pdv:g.pdv,districts:new Set(),guias:0,hours:0,ok:0,pending:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0,...newIncidenceComparison()};groups.set(g.pdv,x);}
   x.districts.add([g.dept,g.prov,g.dist].join('|'));
+  mergeIncidenceComparison(x,incidenceGroups?incidenceGroups.get(exportIncidenceKey(g)):g);
   x.guias+=Number(g.count)||0;x.hours+=Number(g.timeSum??(g.promedio*g.count))||0;
   x.ok+=(getApproval(g)||g.revisionOk===true)?1:0;
   x.pending+=Number(g.excluded)||0;
@@ -420,9 +427,9 @@ function groupedPDVRows(list,membership=pdvGroupMembership,groups=pdvGroups){
  return [...map.values()].sort((a,b)=>a.id==='__SIN_GRUPO__'?1:b.id==='__SIN_GRUPO__'?-1:a.name.localeCompare(b.name,'es'));
 }
 function aggregatePDVRows(members){
- const out={distritos:0,guias:0,hours:0,ok:0,pending:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0};
+ const out={distritos:0,guias:0,hours:0,ok:0,pending:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0,...newIncidenceComparison()};
  for(const x of members){out.distritos+=x.distritos;out.guias+=x.guias;out.hours+=x.hours;out.ok+=x.ok;out.pending+=x.pending;
-  for(const k of ['bruto','descuentos','simNet','diffNet','neto'])out[k]=M.money(out[k]+x[k]);}
+  for(const k of ['bruto','descuentos','simNet','diffNet','neto'])out[k]=M.money(out[k]+x[k]);mergeIncidenceComparison(out,x);}
  out.promedio=out.guias?out.hours/out.guias:null;
  return out;
 }
@@ -465,10 +472,10 @@ function updatePDVGroupActions(){
  $('pdvGroupDelete').disabled=!g||groupBusy;
 }
 function memberPDVRowHTML(row){const checked=selectedGroupPDVs.has(row.pdv),gname=groupNameForPDV(row.pdv);
- return `<tr class="pdv-group-member" data-group-pdv-row="${safe(row.pdv)}"><td><input type="checkbox" data-group-pdv="${safe(row.pdv)}" ${checked?'checked':''} aria-label="Seleccionar PDV ${safe(row.pdv)}"></td><td><b>${safe(row.pdv)}</b><small class="pdv-group-caption">${gname==='SIN GRUPO'?'':safe(gname)}</small></td><td>${fnum(row.distritos,0)}</td><td>${fnum(row.guias,0)}</td><td>${th(row.promedio)}</td><td>${fnum(row.ok,0)}</td><td>${fnum(row.pending,0)}</td><td>${money(row.bruto)}</td><td>${money(row.descuentos)}</td><td class="simulated-amount">${money(row.simNet)}</td><td class="${differenceClass(row.diffNet)}">${formatDifference(row.diffNet)}</td><td class="amount">${money(row.neto)}</td><td><button type="button" class="btn-mini" data-pdv-drill="${safe(row.pdv)}">Ver distritos</button></td></tr>`;
+ return `<tr class="pdv-group-member" data-group-pdv-row="${safe(row.pdv)}"><td><input type="checkbox" data-group-pdv="${safe(row.pdv)}" ${checked?'checked':''} aria-label="Seleccionar PDV ${safe(row.pdv)}"></td><td><b>${safe(row.pdv)}</b><small class="pdv-group-caption">${gname==='SIN GRUPO'?'':safe(gname)}</small></td><td>${fnum(row.distritos,0)}</td><td>${fnum(row.guias,0)}</td><td>${th(row.promedio)}</td><td>${fnum(row.ok,0)}</td><td>${fnum(row.pending,0)}</td><td>${money(row.bruto)}</td><td>${money(row.descuentos)}</td><td class="simulated-amount">${money(row.simNet)}</td><td class="${differenceClass(row.diffNet)}">${formatDifference(row.diffNet)}</td>${incidenceCells(row)}<td class="amount">${money(row.neto)}</td><td><button type="button" class="btn-mini" data-pdv-drill="${safe(row.pdv)}">Ver distritos</button></td></tr>`;
 }
 function groupSummaryRowHTML(group){const a=aggregatePDVRows(group.rows),isCollapsed=collapsedGroups.has(group.id);
- return `<tr class="pdv-group-subtotal" data-group-id="${safe(group.id)}"><td><button class="pdv-group-collapse" type="button" data-group-toggle="${safe(group.id)}" aria-expanded="${!isCollapsed}" title="Mostrar u ocultar PDV">${isCollapsed?'▸':'▾'}</button></td><td><strong>${safe(group.name)}</strong><small>${fnum(group.rows.length,0)} PDV</small></td><td>${fnum(a.distritos,0)}</td><td>${fnum(a.guias,0)}</td><td>${th(a.promedio)}</td><td>${fnum(a.ok,0)}</td><td>${fnum(a.pending,0)}</td><td>${money(a.bruto)}</td><td>${money(a.descuentos)}</td><td>${money(a.simNet)}</td><td class="${differenceClass(a.diffNet)}">${formatDifference(a.diffNet)}</td><td class="amount">${money(a.neto)}</td><td>${group.id==='__SIN_GRUPO__'?'':`<button type="button" class="btn-mini" data-group-drill="${safe(group.id)}">Ver grupo</button>`}</td></tr>`;
+ return `<tr class="pdv-group-subtotal" data-group-id="${safe(group.id)}"><td><button class="pdv-group-collapse" type="button" data-group-toggle="${safe(group.id)}" aria-expanded="${!isCollapsed}" title="Mostrar u ocultar PDV">${isCollapsed?'▸':'▾'}</button></td><td><strong>${safe(group.name)}</strong><small>${fnum(group.rows.length,0)} PDV</small></td><td>${fnum(a.distritos,0)}</td><td>${fnum(a.guias,0)}</td><td>${th(a.promedio)}</td><td>${fnum(a.ok,0)}</td><td>${fnum(a.pending,0)}</td><td>${money(a.bruto)}</td><td>${money(a.descuentos)}</td><td>${money(a.simNet)}</td><td class="${differenceClass(a.diffNet)}">${formatDifference(a.diffNet)}</td>${incidenceCells(a)}<td class="amount">${money(a.neto)}</td><td>${group.id==='__SIN_GRUPO__'?'':`<button type="button" class="btn-mini" data-group-drill="${safe(group.id)}">Ver grupo</button>`}</td></tr>`;
 }
 async function saveSelectedPDVGroup(){
  if(groupBusy||!Cloud.admin())return;
@@ -534,9 +541,9 @@ function renderPDVSummary(){
  const groups=groupedPDVRows(list);
  $('pdvSummaryCount').textContent=`${fnum(list.length,0)} PDV · ${fnum(total?.guias||0,0)} guías · ${groups.filter(g=>g.id!=='__SIN_GRUPO__').length} grupos`;
  const h=fnum(simulationHours,2)+' h';$('pdvSimHeading').textContent='Neto simulación '+h;$('pdvDiffHeading').textContent='Diferencia vs '+h;
- $('pdvSummaryBody').innerHTML=list.length?groups.map(g=>groupSummaryRowHTML(g)+(collapsedGroups.has(g.id)?'':g.rows.map(memberPDVRowHTML).join(''))).join(''):'<tr><td colspan="13" class="empty">Sin resultados para estos filtros.</td></tr>';
+ $('pdvSummaryBody').innerHTML=list.length?groups.map(g=>groupSummaryRowHTML(g)+(collapsedGroups.has(g.id)?'':g.rows.map(memberPDVRowHTML).join(''))).join(''):'<tr><td colspan="16" class="empty">Sin resultados para estos filtros.</td></tr>';
  const totalDistritos=list.reduce((a,g)=>a+g.distritos,0),totalOK=list.reduce((a,g)=>a+g.ok,0),totalHours=list.reduce((a,g)=>a+g.hours,0);
- $('pdvSummaryFoot').innerHTML=list.length?`<tr><td></td><td>TOTAL FILTRADO</td><td>${fnum(totalDistritos,0)}</td><td>${fnum(total.guias,0)}</td><td>${th(total.guias?totalHours/total.guias:null)}</td><td>${fnum(totalOK,0)}</td><td>${fnum(total.pendientes,0)}</td><td>${money(total.bruto)}</td><td>${money(total.descuentos)}</td><td class="simulated-amount">${money(total.simNet)}</td><td class="${differenceClass(total.diffNet)}">${formatDifference(total.diffNet)}</td><td class="amount">${money(total.neto)}</td><td></td></tr>`:'';
+ $('pdvSummaryFoot').innerHTML=list.length?`<tr><td></td><td>TOTAL FILTRADO</td><td>${fnum(totalDistritos,0)}</td><td>${fnum(total.guias,0)}</td><td>${th(total.guias?totalHours/total.guias:null)}</td><td>${fnum(totalOK,0)}</td><td>${fnum(total.pendientes,0)}</td><td>${money(total.bruto)}</td><td>${money(total.descuentos)}</td><td class="simulated-amount">${money(total.simNet)}</td><td class="${differenceClass(total.diffNet)}">${formatDifference(total.diffNet)}</td>${incidenceCells(total)}<td class="amount">${money(total.neto)}</td><td></td></tr>`:'';
  updatePDVGroupActions();
 }
 
@@ -1079,15 +1086,16 @@ function buildExportWorkbook(summary,details,settings,stats,ctx={}){
  const resHeaders=['DEPARTAMENTO','PROVINCIA','DISTRITO','PDV','OK','OK POR','OK FECHA','GUIAS','PROMEDIO LOGRADO H','MEJOR PDV','MEJOR TIEMPO H','UMBRAL H','CONSOLIDACION H','RETRASLADO H','TIEMPO ADICIONAL H','NECESARIO DESPACHO H','TIEMPO ESTABLECIDO H','UMBRAL ESTABLECIDO H','ORIGEN BASE','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'GUIAS AFECTADAS','NETO SIN INCIDENCIA S/','COMPENSACION S/','NETO FINAL S/','OBSERVACIONES'];
  const drHeaders=['GUIA','PDV','DEPARTAMENTO','PROVINCIA','DISTRITO','DIA REPARTO','TIEMPO LOGRADO H','TIEMPO ESTABLECIDO H','UMBRAL ESTABLECIDO H','EXCESO H','TARIFA S/','TIPO TARIFA','REDUCCION %','PAGO %','DESCUENTO S/',simLabel,diffLabel,'NETO S/','ESTADO','FECHA HORA RECEPCION','FECHA HORA ENTREGA','HORAS INCIDENCIA','UMBRAL AJUSTADO','COMPENSACION INCIDENCIA S/','EVENTOS ID'];
  const summaryRows=[resHeaders,...summary.map(g=>{const sim=simGroups.get(g.key)||{simNet:0,diffNet:0};return[g.dept,g.prov,g.dist,g.pdv,getApproval(g)?'SI':'NO',getApproval(g)?.aprobado_por||'',getApproval(g)?.aprobado_en||'',g.count,g.promedio,g.bestPDV,g.bestHours,g.umbral,g.consolidacion,g.retraslado,g.adicional,g.necesario,g.establecido,g.umbralEst,g.origen,g.gross,g.discount,sim.simNet,sim.diffNet,...incidenceValues(incidenceExport.groups.get(exportIncidenceKey(g))),g.net,g.observaciones];})];
- const pdvRows=summarizeByPDV(summary,simGroups,getApproval);
- const pdvHeaders=['AGRUPACION','PDV','DISTRITOS CUBIERTOS','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','GUIAS SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'NETO S/'];
- const pdvSheet=[pdvHeaders,...pdvRows.map(g=>[groupName(g.pdv),g.pdv,g.distritos,g.guias,g.promedio,g.ok,g.pending,g.bruto,g.descuentos,g.simNet,g.diffNet,g.neto])];
- if(pdvRows.length){pdvSheet.push(['TOTAL FILTRADO','',pdvRows.reduce((a,g)=>a+g.distritos,0),details.length,details.length?details.reduce((a,r)=>a+(Number(r.horas)||0),0)/details.length:null,pdvRows.reduce((a,g)=>a+g.ok,0),pdvRows.reduce((a,g)=>a+g.pending,0),M.money(pdvRows.reduce((a,g)=>a+g.bruto,0)),M.money(pdvRows.reduce((a,g)=>a+g.descuentos,0)),totalSim,totalDiff,M.money(pdvRows.reduce((a,g)=>a+g.neto,0))]);}
- const groupSheet=[['AGRUPACION','PDV INCLUIDOS','DISTRITOS (COBERTURAS)','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'NETO S/']];
+ const pdvRows=summarizeByPDV(summary,simGroups,getApproval,incidenceExport.groups);
+ const pdvHeaders=['AGRUPACION','PDV','DISTRITOS CUBIERTOS','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','GUIAS SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'GUIAS AFECTADAS','NETO SIN INCIDENCIA S/','COMPENSACION S/','NETO FINAL S/'];
+ const pdvSheet=[pdvHeaders,...pdvRows.map(g=>[groupName(g.pdv),g.pdv,g.distritos,g.guias,g.promedio,g.ok,g.pending,g.bruto,g.descuentos,g.simNet,g.diffNet,...incidenceValues(g),g.neto])];
+ if(pdvRows.length){pdvSheet.push(['TOTAL FILTRADO','',pdvRows.reduce((a,g)=>a+g.distritos,0),details.length,details.length?details.reduce((a,r)=>a+(Number(r.horas)||0),0)/details.length:null,pdvRows.reduce((a,g)=>a+g.ok,0),pdvRows.reduce((a,g)=>a+g.pending,0),M.money(pdvRows.reduce((a,g)=>a+g.bruto,0)),M.money(pdvRows.reduce((a,g)=>a+g.descuentos,0)),totalSim,totalDiff,...incidenceValues(incidenceExport.total),M.money(pdvRows.reduce((a,g)=>a+g.neto,0))]);}
+ const groupSheet=[['AGRUPACION','PDV INCLUIDOS','DISTRITOS (COBERTURAS)','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'GUIAS AFECTADAS','NETO SIN INCIDENCIA S/','COMPENSACION S/','NETO FINAL S/']];
  for(const g of groupedPDVRows(pdvRows,ctx.membership,ctx.groups)){
    const members=g.rows,agg=aggregatePDVRows(members);
-   groupSheet.push([g.name,members.map(x=>x.pdv).join(', '),agg.distritos,agg.guias,agg.promedio,agg.ok,agg.pending,agg.bruto,agg.descuentos,agg.simNet,agg.diffNet,agg.neto]);
+   groupSheet.push([g.name,members.map(x=>x.pdv).join(', '),agg.distritos,agg.guias,agg.promedio,agg.ok,agg.pending,agg.bruto,agg.descuentos,agg.simNet,agg.diffNet,...incidenceValues(agg),agg.neto]);
  }
+ if(pdvRows.length){const agg=aggregatePDVRows(pdvRows);groupSheet.push(['TOTAL FILTRADO','',agg.distritos,agg.guias,agg.promedio,agg.ok,agg.pending,agg.bruto,agg.descuentos,totalSim,totalDiff,...incidenceValues(incidenceExport.total),agg.neto]);}
  const detailRows=[drHeaders,...details.map(r=>{const sim=rSim.get(r);return[r.guia,r.pdv,r.dept,r.prov,r.dist,r.fecha,r.horas,r.establecido,r.umbralEst,r.exceso,r.tarifa,r.tarifaTipo,r.reduccion,r.pagoPct,r.descuento,sim?.sim??null,sim?.diff??null,r.neto,r.ceroMax?'CERO POR EXCESO':r.estado,r.recepcionAt||'',r.entregaAt||'',r.incidenciaHoras||0,r.umbralAjustado,r.incidenciaCompensacion,(r.incidenciaEventos||[]).map(e=>e.id).join(' | ')];})];
  // El total se obtiene de las mismas guías exportadas, no de resúmenes fuera del filtro.
  if(summary.length){summaryRows.push(['TOTAL FILTRADO','','','','','','',details.length,'','','','','','','','','','','',

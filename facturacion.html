@@ -8,14 +8,22 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script defer src="incidencias-core.js?v=20261201-calendario-v35"></script>
-<script defer src="motor-facturacion.js?v=20261201-calendario-v35"></script>
+<script defer src="motor-facturacion.js?v=20261204-incidencias-v36"></script>
 <script defer src="facturacion-cloud.js?v=20261201-calendario-v35"></script>
 <script defer src="facturacion-borradores-cloud.js"></script>
 <script defer src="facturacion-i18n.js?v=20261201-calendario-v35"></script>
 <script defer src="facturacion-tarifas-masivas.js"></script>
-<script defer src="facturacion.js?v=20261201-calendario-v35"></script>
+<script defer src="facturacion.js?v=20261204-incidencias-v36"></script>
+<style>
+.summary-data-table th.inc-summary-head{min-width:104px;background:#e4eef8;color:#254a72}
+.summary-data-table th:nth-child(24){min-width:104px}
+.summary-data-table td:nth-child(24){max-width:none}
+.summary-data-table th:nth-child(27){min-width:155px}
+.summary-data-table td:nth-child(27){max-width:240px}
+.summary-data-table td.inc-money{white-space:nowrap}
+</style>
 </head><body>
-<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.5 · cargas por periodo</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
+<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.6 · compensación de incidencias</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
 <section id="authPanel" class="auth-layout">
  <form id="authForm" class="panel auth-card">
   <h2>Iniciar sesión</h2><p>Utiliza el mismo usuario y contraseña que en Gestión de Guías.</p>
@@ -52,7 +60,7 @@
 <nav class="tabs" aria-label="Secciones"><button class="active" data-admin-only data-tab="resumen">Resumen por distrito</button><button data-admin-only data-tab="detalle">Detalle de guías</button><button data-admin-only data-tab="tarifas">Tarifario PDV</button><button data-admin-only data-tab="reglas">Reglas y umbrales</button><button data-admin-only data-tab="historico">Historial y cierre</button><button data-admin-only data-tab="calendario">Calendario de incidencias</button>
 <button data-tab="publicadas">Liquidaciones compartidas</button>
 <button data-admin-only data-tab="accesos">Accesos y PDV</button></nav>
-<section class="tab-panel active" id="tab-resumen"><div class="section-heading"><div><h2>Resumen de tiempos y facturación</h2><p>Una fila por distrito y PDV. Pulsa <strong>Configurar</strong> para registrar tiempos y observaciones.</p></div><span id="summaryCount" class="subdued"></span></div>
+<section class="tab-panel active" id="tab-resumen"><div class="section-heading"><div><h2>Resumen de tiempos y facturación</h2><p>Una fila por distrito y PDV. Guías afectadas: horas de incidencia reconocidas; neto sin incidencia + compensación = neto final (umbral ajustado). Pulsa <strong>Configurar</strong> para registrar tiempos y observaciones.</p></div><span id="summaryCount" class="subdued"></span></div>
 <div class="summary-filterbar" aria-label="Filtros del resumen y revisión">
   <label class="field"><span id="muestraMinLabel">Muestra mínima (10 guías)</span><select id="fMuestra"><option value="">Todas</option><option value="CON">Con muestra suficiente</option><option value="SIN">Sin muestra suficiente</option></select></label>
   <label class="field"><span>Mejor PDV</span><select id="fMejorPDV"><option value="">Todos</option><option value="SIN">Sin mejor PDV</option></select></label>
@@ -97,7 +105,7 @@
    <button type="button" id="btnCompactSummary" class="quiet" aria-pressed="false">Vista compacta</button>
    <button type="button" id="btnExpandSummary" class="quiet" aria-pressed="false">Ampliar tabla</button>
  </div>
- <div class="table-wrap summary-table-wrap"><table class="summary-data-table"><thead><tr><th class="summary-select-head" title="Seleccionar las filas de esta página"><input id="summarySelectPage" type="checkbox" aria-label="Seleccionar las filas de esta página"></th><th>Departamento</th><th>Provincia</th><th>Distrito</th><th>PDV</th><th>OK</th><th>Guías</th><th>Promedio logrado</th><th>Mejor PDV</th><th>Mejor tiempo</th><th>Umbral</th><th>Consolidación</th><th>Retraslado</th><th>Adicional</th><th>Necesario despacho</th><th>Tiempo establecido</th><th>Umbral establecido</th><th>Tarifa / tipo</th><th>Bruto</th><th>Descuentos</th><th class="simulated-heading" id="colNetoSim">Neto simulación 48 h</th><th id="colDiferenciaSim">Diferencia vs 48 h</th><th>Neto</th><th>Observaciones</th><th>Acción</th></tr></thead><tbody id="summaryBody"><tr><td colspan="25" class="empty">Carga el archivo de guías para comenzar.</td></tr></tbody><tfoot id="summaryFoot"></tfoot></table></div>
+ <div class="table-wrap summary-table-wrap"><table class="summary-data-table"><thead><tr><th class="summary-select-head" title="Seleccionar las filas de esta página"><input id="summarySelectPage" type="checkbox" aria-label="Seleccionar las filas de esta página"></th><th>Departamento</th><th>Provincia</th><th>Distrito</th><th>PDV</th><th>OK</th><th>Guías</th><th>Promedio logrado</th><th>Mejor PDV</th><th>Mejor tiempo</th><th>Umbral</th><th>Consolidación</th><th>Retraslado</th><th>Adicional</th><th>Necesario despacho</th><th>Tiempo establecido</th><th>Umbral establecido</th><th>Tarifa / tipo</th><th>Bruto</th><th>Descuentos</th><th class="simulated-heading" id="colNetoSim">Neto simulación 48 h</th><th id="colDiferenciaSim">Diferencia vs 48 h</th><th class="inc-summary-head" title="Guías con horas de incidencia reconocidas">Guías afectadas</th><th class="inc-summary-head">Neto sin incidencia</th><th class="inc-summary-head">Compensación</th><th title="Neto calculado con el umbral ajustado por guía">Neto final</th><th>Observaciones</th><th>Acción</th></tr></thead><tbody id="summaryBody"><tr><td colspan="28" class="empty">Carga el archivo de guías para comenzar.</td></tr></tbody><tfoot id="summaryFoot"></tfoot></table></div>
 </div>
 <div class="pager"><button id="sumPrev" class="quiet">Anterior</button><span id="sumPage"></span><button id="sumNext" class="quiet">Siguiente</button></div></section>
 <section class="tab-panel" id="tab-detalle"><div class="section-heading"><div><h2>Detalle de guías</h2><p>Incluye exceso, tarifa aplicable, reducción y monto final. Los registros pendientes no se facturan automáticamente.</p></div><label class="field inline"><span>Estado</span><select id="fEstado"><option value="">Todos</option><option value="CALCULADO">Calculados</option><option value="SIN TIEMPO BASE">Sin tiempo base</option><option value="SIN TARIFA">Sin tarifa</option><option value="REVISAR FECHAS">Fechas de incidencia por verificar</option><option value="CERO POR EXCESO">Pago cero por exceso</option></select></label></div>

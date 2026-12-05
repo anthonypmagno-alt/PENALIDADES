@@ -50,15 +50,15 @@
     return rate==null||!Number.isFinite(rate)||rate<0||rate>999999999999.99?cost:Number(rate.toFixed(9));
   }
   // Mismo esquema que downloadExcel() del Detalle de penalidades.
-  const detailHeaders=['GUIA','PENALIDAD','PDV','PORCENTAJE DE EXONERACION','MONTO FINAL (S/)','MOTIVO DE DECISION','MONTO INICIAL APLICADO (S/)','RETENCIÓN PARA MEJORA (%)','RETENCIÓN PARA MEJORA (S/)'];
-  const detailWidths=[22,44,20,27,20,40,32,27,26];
+  const detailHeaders=['GUIA','PENALIDAD','PDV','PORCENTAJE DE EXONERACION','MONTO FINAL (S/)','MOTIVO DE DECISION','MONTO INICIAL APLICADO (S/)','RETENCIÓN PARA MEJORA (%)','RETENCIÓN PARA MEJORA (S/)','% SUGERIDO CATÁLOGO','OBSERVACIÓN EXONERACIÓN','USUARIO CATÁLOGO','FECHA REGISTRO CATÁLOGO'];
+  const detailWidths=[22,44,20,27,20,40,32,27,26,23,55,26,28];
   function retentionPct(item){
     const value=item.retentionPercent??item.retencion_mejora_porcentaje??0,n=Number(value);
     return Number.isFinite(n)?Math.round(Math.max(0,Math.min(100,n))*100)/100:0;
   }
   function guideRow(item,record,groupName,cost){
     const pct=getItemPercent(item),final=cost-cost*pct/100,ret=retentionPct(item);
-    return [item.tracking??item.guia??item.numero_guia??'',String(item.penalty??item.penalizacion??'').trim()||'Sin tipo de penalización',item.pdv??getRecordPdv(record),pct,final,item.reason??item.motivo_decision??'',cost,ret,final*ret/100];
+    const m=item.catalogDecision;const meta=m&&m.motivo===(item.reason??item.motivo_decision??'')&&Number(m.aplicado)===pct?[Number(m.sugerido),m.observacion||'',m.usuario||'',m.registrado_en||'']:['','','',''];return [item.tracking??item.guia??item.numero_guia??'',String(item.penalty??item.penalizacion??'').trim()||'Sin tipo de penalización',item.pdv??getRecordPdv(record),pct,final,item.reason??item.motivo_decision??'',cost,ret,final*ret/100,...meta];
   }
   function addRecord(acc,record,items,groupName,rates={},includeGuides=false){
     const byReason=new Map(),guideIds=new Set(),seenItems=new Set();
@@ -146,6 +146,11 @@
       if(typeof data==='string')data=JSON.parse(data);
       if(!Array.isArray(data))data=['items','rows','data','result'].map(k=>data?.[k]).find(Array.isArray);
       if(!Array.isArray(data))throw new Error('Supabase no devolvió las penalidades como lista para '+getRecordPdv(record));
+      if(includeGuides&&data.length&&root.PEN_CATALOG_AVAILABLE!==false){
+        const meta=await client.rpc('pen_catalogo_info',{p_ids:data.map(x=>String(x.id))});
+        if(meta.error){if(['PGRST202','42883'].includes(meta.error.code))root.PEN_CATALOG_AVAILABLE=false;else throw Error('No se pudo leer la auditoría del catálogo: '+meta.error.message);}
+        else{root.PEN_CATALOG_AVAILABLE=true;const by=new Map((meta.data||[]).map(x=>[String(x.guia_id),x]));for(const item of data)item.catalogDecision=by.get(String(item.id))||null;}
+      }
       items.push(...data);page++;
       if(data.length<PAGE_SIZE)break;
       offset+=PAGE_SIZE;
@@ -248,7 +253,7 @@
     const tabs=workbookData(acc,label,period);
     if(mode!=='group'){
       if(acc.guideDetail.length!==acc.rowCount)throw Error('No se dispone del detalle completo por guía.');
-      const detailTab={name:'Detalle de guías',values:[detailHeaders,...acc.guideDetail],totalIndex:-1,currency:[4,6,8],percent:[3,7],widths:detailWidths};
+      const detailTab={name:'Detalle de guías',values:[detailHeaders,...acc.guideDetail],totalIndex:-1,currency:[4,6,8],percent:[3,7,9],widths:detailWidths};
       tabs.unshift(detailTab);
     }
     for(const tab of tabs){
@@ -270,7 +275,7 @@
         }
       }
       if(tab.name!=='CONTROL'&&tab.values.length>1)ws.autoFilter={from:{row:1,column:1},to:{row:tab.totalIndex>=0?tab.totalIndex:tab.values.length,column:tab.values[0].length}};
-      if(tab.name==='CONTROL'){if(mode!=='group'){ws.addRow(['Detalle de guías','Mismas nueve columnas del Excel individual. Todas las penalidades guardadas; sin filtros del detalle. Montos por fila sin redondeo intermedio. '+(acc.missingRetention?` ${acc.missingRetention} filas sin retención informada por el servidor: se usa 0, igual que en el Excel individual.`:'')+'']);ws.getRow(ws.rowCount).getCell(2).alignment={wrapText:true,vertical:'middle'};ws.getRow(ws.rowCount).height=48;}const row=ws.addRow(['Tipo de liquidación',simulation?'SIMULACIÓN · no afecta registros reales':'REAL']);for(let i=1;i<=2;i++){const cell=row.getCell(i);cell.font={name:'Aptos',bold:true,size:10};const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};}ws.getRow(9).height=34;ws.getRow(10).height=34;ws.getRow(11).height=34;}
+      if(tab.name==='CONTROL'){if(mode!=='group'){ws.addRow(['Detalle de guías','Mismas columnas del Excel individual (9 originales + 4 de auditoría del catálogo). Todas las penalidades guardadas; sin filtros del detalle. Montos por fila sin redondeo intermedio. '+(acc.missingRetention?` ${acc.missingRetention} filas sin retención informada por el servidor: se usa 0, igual que en el Excel individual.`:'')+'']);ws.getRow(ws.rowCount).getCell(2).alignment={wrapText:true,vertical:'middle'};ws.getRow(ws.rowCount).height=48;}const row=ws.addRow(['Tipo de liquidación',simulation?'SIMULACIÓN · no afecta registros reales':'REAL']);for(let i=1;i<=2;i++){const cell=row.getCell(i);cell.font={name:'Aptos',bold:true,size:10};const edge={style:'thin',color:{argb:'FFCCD7E2'}};cell.border={top:edge,bottom:edge,left:edge,right:edge};}ws.getRow(9).height=34;ws.getRow(10).height=34;ws.getRow(11).height=34;}
     }
     return wb.xlsx.writeBuffer();
   }

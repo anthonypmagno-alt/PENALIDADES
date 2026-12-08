@@ -1,4 +1,4 @@
-/* Facturación PDV V3.7 - compensación de incidencias por distrito, PDV y agrupación. */
+/* Facturación PDV V3.8 - simulación sin incidencias y beneficio de umbral independiente. */
 (()=>{'use strict';
 const M=window.FacturacionMotor,Cloud=window.FacturacionCloud,Drafts=window.FacturacionBorradores,$=id=>document.getElementById(id),money=n=>n==null?'—':new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(n),fnum=(n,dp=2)=>n==null?'—':new Intl.NumberFormat('es-PE',{minimumFractionDigits:0,maximumFractionDigits:dp}).format(n),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),csvSafe=v=>typeof v==='string'&&/^[=+@\-\t\r]/.test(v)?"'"+v:v;
 let tariffDistricts=[],zoneRateDraft=new Map(),selectedTariffDistricts=new Set(),tariffPeriod=null,zoneSearchTimer=null,tariffImportDraft=null,tariffImportSaving=false;
@@ -334,6 +334,13 @@ function filteredDetailRows(){if(!result)return[];const d=$('fDept').value,p=$('
  const enabledGroups=new Set(result.summary.filter(summaryMatches).map(g=>g.key));
  return result.details.filter(r=>(!d||r.dept===d)&&(!p||r.prov===p)&&(!z||r.dist===z)&&(!selectedPDVs.size||selectedPDVs.has(r.pdv))&&(!selectedGroup||(selectedGroup==='__SIN_GRUPO__'?!pdvGroupMembership.has(r.pdv):pdvGroupMembership.get(r.pdv)===selectedGroup))&&(!s||r.guia.includes(s)||r.pdv.includes(s)||r.dist.includes(s))&&(!e||(e==='CERO POR EXCESO'?r.ceroMax:r.estado===e))&&enabledGroups.has(M.localKey(selectedPeriod(),r.dept,r.prov,r.dist,r.pdv)));
 }
+// Diferencia exclusivamente por el umbral establecido, sin incidencias.
+// Si el histórico no conserva la comparación original, no inventar un importe.
+function thresholdDifference(r,sim){
+ if(r.neto==null||sim==null||r.netoSinIncidencia==null||r.incidenciaCompensacion==null)return null;
+ return M.money(Number(r.netoSinIncidencia)-sim);
+}
+function sumComparison(a,b){return a==null||b==null?null:M.money(a+b);}
 function newIncidenceComparison(){return {incidenciaGuias:0,incidenciaSinFechas:0,netoSinIncidencia:0,incidenciaCompensacion:0,incUnknownCount:0,incUnknownMoney:0};}
 function addIncidenceComparison(a,r){
  if(r.incidenciaHoras==null)a.incUnknownCount++;else if(Number(r.incidenciaHoras)>0)a.incidenciaGuias++;
@@ -357,8 +364,9 @@ function exportIncidenceKey(r){return JSON.stringify([r.dept,r.prov,r.dist,r.pdv
 function exportIncidenceData(details){const groups=new Map(),total=newIncidenceComparison();for(const r of details){const k=exportIncidenceKey(r);let a=groups.get(k);if(!a){a=newIncidenceComparison();groups.set(k,a);}addIncidenceComparison(a,r);addIncidenceComparison(total,r);}return {groups,total};}
 function accumulate(filtered){const groups=new Map(),look=new Map((result?.summary||[]).map(g=>[g.key,g]));const tot={guias:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0,calculadas:0,pendientes:0,fuera:0,cero:0,...newIncidenceComparison()};
  for(const r of filtered){const k=M.localKey(selectedPeriod(),r.dept,r.prov,r.dist,r.pdv);let g=groups.get(k);if(!g){const source=look.get(k);if(!source)continue;g={...source,count:0,timeSum:0,promedio:0,gross:0,discount:0,simNet:0,diffNet:0,net:0,billable:0,excluded:0,breached:0,zero:0,...newIncidenceComparison()};groups.set(k,g);}g.count++;g.timeSum+=r.horas;tot.guias++;addIncidenceComparison(g,r);addIncidenceComparison(tot,r);
-  if(r.neto!=null){const simulated=M.simulatedNet(r,simulationHours,config.rule),difference=simulated==null?null:M.money(r.neto-simulated);
-   if(simulated!==null){g.simNet=M.money(g.simNet+simulated);tot.simNet=M.money(tot.simNet+simulated);g.diffNet=M.money(g.diffNet+difference);tot.diffNet=M.money(tot.diffNet+difference);}
+  if(r.neto!=null){const simulated=M.simulatedNet(r,simulationHours,config.rule),difference=thresholdDifference(r,simulated);
+   g.simNet=sumComparison(g.simNet,simulated);tot.simNet=sumComparison(tot.simNet,simulated);
+   g.diffNet=sumComparison(g.diffNet,difference);tot.diffNet=sumComparison(tot.diffNet,difference);
    g.gross=M.money(g.gross+r.tarifa);g.discount=M.money(g.discount+r.descuento);g.net=M.money(g.net+r.neto);g.billable++;tot.bruto=M.money(tot.bruto+r.tarifa);tot.descuentos=M.money(tot.descuentos+r.descuento);tot.neto=M.money(tot.neto+r.neto);tot.calculadas++;if(r.exceso>0){tot.fuera++;g.breached++;}if(r.pagoPct===0){tot.cero++;g.zero++;}}else{g.excluded++;tot.pendientes++;}
  }
  const summary=[...groups.values()].map(g=>({...g,promedio:g.timeSum/g.count})).sort((a,b)=>a.dept.localeCompare(b.dept)||a.prov.localeCompare(b.prov)||a.dist.localeCompare(b.dist)||a.pdv.localeCompare(b.pdv));return {summary,tot};}
@@ -372,10 +380,10 @@ function refreshSimulation(){
 }
 function renderSimulationInfo(){
  const label=fnum(simulationHours,2)+' h';
- $('colNetoSim').textContent='Neto simulación '+label;$('colDiferenciaSim').textContent='Diferencia vs '+label;
- $('colDetSim').textContent='Neto simulación '+label;$('colDetDiff').textContent='Diferencia vs '+label;
+ $('colNetoSim').textContent='Neto simulación '+label+' sin incidencias';$('colDiferenciaSim').textContent='Diferencia vs '+label+' (sin incidencias)';
+ $('colDetSim').textContent='Neto simulación '+label+' sin incidencias';$('colDetDiff').textContent='Diferencia vs '+label+' (sin incidencias)';
  const t=view.totals;
- $('simTotals').textContent=t&&t.guias?`Simulado ${label}: ${money(t.simNet)} · Diferencia: ${formatDifference(t.diffNet)}${t.pendientes?' · Solo guías con neto real':''}`:`Simulado ${label}: —`;
+ $('simTotals').textContent=t&&t.guias?`Simulado ${label} sin incidencias: ${money(t.simNet)} · Beneficio por umbral: ${formatDifference(t.diffNet)}${t.pendientes?' · Solo guías con neto real':''}`:`Simulado ${label} sin incidencias: —`;
 }
 function formatDifference(n){return n==null?'—':(n>0?'+':'')+money(n);}
 function differenceClass(n){return n>0?'diff-positive':n<0?'diff-negative':'diff-neutral';}
@@ -413,8 +421,8 @@ function summarizeByPDV(summary,overrideSim,getApproval=approvalFor,incidenceGro
   x.ok+=(getApproval(g)||g.revisionOk===true)?1:0;
   x.pending+=Number(g.excluded)||0;
   x.bruto=M.money(x.bruto+(Number(g.gross)||0));x.descuentos=M.money(x.descuentos+(Number(g.discount)||0));x.neto=M.money(x.neto+(Number(g.net)||0));
-  const sim=overrideSim?overrideSim.get(g.key):g;
-  x.simNet=M.money(x.simNet+(Number(sim?.simNet)||0));x.diffNet=M.money(x.diffNet+(Number(sim?.diffNet)||0));
+  const sim=overrideSim?(overrideSim.get(exportIncidenceKey(g))||{simNet:0,diffNet:0}):g;
+  x.simNet=sumComparison(x.simNet,sim.simNet);x.diffNet=sumComparison(x.diffNet,sim.diffNet);
  }
  return [...groups.values()].map(x=>({...x,distritos:x.districts.size,promedio:x.guias?x.hours/x.guias:null})).sort((a,b)=>a.pdv.localeCompare(b.pdv));
 }
@@ -429,7 +437,8 @@ function groupedPDVRows(list,membership=pdvGroupMembership,groups=pdvGroups){
 function aggregatePDVRows(members){
  const out={distritos:0,guias:0,hours:0,ok:0,pending:0,bruto:0,descuentos:0,simNet:0,diffNet:0,neto:0,...newIncidenceComparison()};
  for(const x of members){out.distritos+=x.distritos;out.guias+=x.guias;out.hours+=x.hours;out.ok+=x.ok;out.pending+=x.pending;
-  for(const k of ['bruto','descuentos','simNet','diffNet','neto'])out[k]=M.money(out[k]+x[k]);mergeIncidenceComparison(out,x);}
+  for(const k of ['bruto','descuentos','neto'])out[k]=M.money(out[k]+x[k]);
+  for(const k of ['simNet','diffNet'])out[k]=sumComparison(out[k],x[k]);mergeIncidenceComparison(out,x);}
  out.promedio=out.guias?out.hours/out.guias:null;
  return out;
 }
@@ -540,7 +549,7 @@ function renderPDVSummary(){
  const list=summarizeByPDV(view.summary),total=view.totals;
  const groups=groupedPDVRows(list);
  $('pdvSummaryCount').textContent=`${fnum(list.length,0)} PDV · ${fnum(total?.guias||0,0)} guías · ${groups.filter(g=>g.id!=='__SIN_GRUPO__').length} grupos`;
- const h=fnum(simulationHours,2)+' h';$('pdvSimHeading').textContent='Neto simulación '+h;$('pdvDiffHeading').textContent='Diferencia vs '+h;
+ const h=fnum(simulationHours,2)+' h';$('pdvSimHeading').textContent='Neto simulación '+h+' sin incidencias';$('pdvDiffHeading').textContent='Diferencia vs '+h+' (sin incidencias)';
  $('pdvSummaryBody').innerHTML=list.length?groups.map(g=>groupSummaryRowHTML(g)+(collapsedGroups.has(g.id)?'':g.rows.map(memberPDVRowHTML).join(''))).join(''):'<tr><td colspan="16" class="empty">Sin resultados para estos filtros.</td></tr>';
  const totalDistritos=list.reduce((a,g)=>a+g.distritos,0),totalOK=list.reduce((a,g)=>a+g.ok,0),totalHours=list.reduce((a,g)=>a+g.hours,0);
  $('pdvSummaryFoot').innerHTML=list.length?`<tr><td></td><td>TOTAL FILTRADO</td><td>${fnum(totalDistritos,0)}</td><td>${fnum(total.guias,0)}</td><td>${th(total.guias?totalHours/total.guias:null)}</td><td>${fnum(totalOK,0)}</td><td>${fnum(total.pendientes,0)}</td><td>${money(total.bruto)}</td><td>${money(total.descuentos)}</td><td class="simulated-amount">${money(total.simNet)}</td><td class="${differenceClass(total.diffNet)}">${formatDifference(total.diffNet)}</td>${incidenceCells(total)}<td class="amount">${money(total.neto)}</td><td></td></tr>`:'';
@@ -554,7 +563,7 @@ function renderSummary(){const list=view.summary,per=40,n=Math.max(1,Math.ceil(l
 }
 
 function renderDetail(){const list=view.details,per=100,n=Math.max(1,Math.ceil(list.length/per));detPage=Math.min(detPage,n-1);
- $('detailBody').innerHTML=list.length?list.slice(detPage*per,(detPage+1)*per).map(r=>{const sim=M.simulatedNet(r,simulationHours,config.rule),diff=sim==null?null:M.money(r.neto-sim);return `<tr><td><b>${safe(r.guia)}</b></td><td>${safe(r.pdv)}</td><td>${safe(r.dept)}</td><td>${safe(r.prov)}</td><td>${safe(r.dist)}</td><td>${safe(r.fecha)}</td><td>${th(r.horas)}</td><td>${th(r.establecido)}</td><td class="${r.umbralEst==null?'bad':'warn'}">${th(r.umbralEst)}</td><td>${th(r.incidenciaHoras)}</td><td>${th(r.umbralAjustado)}</td><td>${th(r.exceso)}</td><td>${money(r.tarifa)}</td><td class="${r.reduccion>0?'bad':''}">${r.reduccion==null?'—':fnum(r.reduccion)+'%'}</td><td class="${r.pagoPct===0?'bad':'ok'}">${r.pagoPct==null?'—':fnum(r.pagoPct)+'%'}</td><td>${money(r.descuento)}</td><td class="simulated-amount">${money(sim)}</td><td class="${differenceClass(diff)}">${formatDifference(diff)}</td><td class="amount">${money(r.neto)}</td><td>${r.ceroMax?'<span class="bad">CERO POR EXCESO</span>':safe(r.estado)}</td></tr>`}).join(''):`<tr><td colspan="20" class="empty">Sin guías para estos filtros.</td></tr>`;
+ $('detailBody').innerHTML=list.length?list.slice(detPage*per,(detPage+1)*per).map(r=>{const sim=M.simulatedNet(r,simulationHours,config.rule),diff=thresholdDifference(r,sim);return `<tr><td><b>${safe(r.guia)}</b></td><td>${safe(r.pdv)}</td><td>${safe(r.dept)}</td><td>${safe(r.prov)}</td><td>${safe(r.dist)}</td><td>${safe(r.fecha)}</td><td>${th(r.horas)}</td><td>${th(r.establecido)}</td><td class="${r.umbralEst==null?'bad':'warn'}">${th(r.umbralEst)}</td><td>${th(r.incidenciaHoras)}</td><td>${th(r.umbralAjustado)}</td><td>${th(r.exceso)}</td><td>${money(r.tarifa)}</td><td class="${r.reduccion>0?'bad':''}">${r.reduccion==null?'—':fnum(r.reduccion)+'%'}</td><td class="${r.pagoPct===0?'bad':'ok'}">${r.pagoPct==null?'—':fnum(r.pagoPct)+'%'}</td><td>${money(r.descuento)}</td><td class="simulated-amount">${money(sim)}</td><td class="${differenceClass(diff)}">${formatDifference(diff)}</td><td class="amount">${money(r.neto)}</td><td>${r.ceroMax?'<span class="bad">CERO POR EXCESO</span>':safe(r.estado)}</td></tr>`}).join(''):`<tr><td colspan="20" class="empty">Sin guías para estos filtros.</td></tr>`;
  $('detPage').textContent=`Página ${detPage+1} de ${n} · ${fnum(list.length,0)} registros`;$('detPrev').disabled=detPage<=0;$('detNext').disabled=detPage>=n-1;
 }
 function renderTariffs(){const list=[...new Set([...(result?.summary||[]).map(g=>g.pdv),...Object.keys(config.tariffs||{})])].sort();$('tariffBody').innerHTML=list.length?list.map(p=>{const t=config.tariffs[p]||{},zones=Object.keys(t.zones||{}).filter(k=>M.num(t.zones[k])!==null);return `<tr><td><b>${safe(p)}</b></td><td>${safe(t.mode||'NO DEFINIDA')}</td><td>${money(M.num(t.standard))}</td><td>${zones.length}</td><td><button class="btn-mini" data-tariff="${safe(p)}">Configurar</button></td></tr>`}).join(''):'<tr><td colspan="5" class="empty">No hay PDV cargados.</td></tr>';}
@@ -1073,19 +1082,19 @@ function buildExportWorkbook(summary,details,settings,stats,ctx={}){
  const simGroups=new Map();let totalSim=0,totalDiff=0;
  const rSim=new Map();
  for(const r of details){
+  if(r.neto==null)continue;
   const sim=M.simulatedNet(r,base,rule);
-  if(sim===null)continue;
-  const diff=M.money(r.neto-sim),k=M.localKey(r.period||settings.period||selectedPeriod(),r.dept,r.prov,r.dist,r.pdv);
+  const diff=thresholdDifference(r,sim),k=exportIncidenceKey(r);
   let a=simGroups.get(k);if(!a){a={simNet:0,diffNet:0};simGroups.set(k,a);}
-  a.simNet=M.money(a.simNet+sim);a.diffNet=M.money(a.diffNet+diff);
-  totalSim=M.money(totalSim+sim);totalDiff=M.money(totalDiff+diff);
+  a.simNet=sumComparison(a.simNet,sim);a.diffNet=sumComparison(a.diffNet,diff);
+  totalSim=sumComparison(totalSim,sim);totalDiff=sumComparison(totalDiff,diff);
   rSim.set(r,{sim,diff});
  }
  const incidenceExport=exportIncidenceData(details);
- const simLabel=`NETO SIMULACION ${fnum(base,2)} H S/`,diffLabel=`DIFERENCIA VS ${fnum(base,2)} H S/`;
+ const simLabel=`NETO SIMULACION ${fnum(base,2)} H SIN INCIDENCIAS S/`,diffLabel=`DIFERENCIA VS ${fnum(base,2)} H SIN INCIDENCIAS S/`;
  const resHeaders=['DEPARTAMENTO','PROVINCIA','DISTRITO','PDV','OK','OK POR','OK FECHA','GUIAS','PROMEDIO LOGRADO H','MEJOR PDV','MEJOR TIEMPO H','UMBRAL H','CONSOLIDACION H','RETRASLADO H','TIEMPO ADICIONAL H','NECESARIO DESPACHO H','TIEMPO ESTABLECIDO H','UMBRAL ESTABLECIDO H','ORIGEN BASE','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'GUIAS AFECTADAS','NETO SIN INCIDENCIA S/','COMPENSACION S/','NETO FINAL S/','OBSERVACIONES'];
  const drHeaders=['GUIA','PDV','DEPARTAMENTO','PROVINCIA','DISTRITO','DIA REPARTO','TIEMPO LOGRADO H','TIEMPO ESTABLECIDO H','UMBRAL ESTABLECIDO H','EXCESO H','TARIFA S/','TIPO TARIFA','REDUCCION %','PAGO %','DESCUENTO S/',simLabel,diffLabel,'NETO S/','ESTADO','FECHA HORA RECEPCION','FECHA HORA ENTREGA','HORAS INCIDENCIA','UMBRAL AJUSTADO','COMPENSACION INCIDENCIA S/','EVENTOS ID'];
- const summaryRows=[resHeaders,...summary.map(g=>{const sim=simGroups.get(g.key)||{simNet:0,diffNet:0};return[g.dept,g.prov,g.dist,g.pdv,getApproval(g)?'SI':'NO',getApproval(g)?.aprobado_por||'',getApproval(g)?.aprobado_en||'',g.count,g.promedio,g.bestPDV,g.bestHours,g.umbral,g.consolidacion,g.retraslado,g.adicional,g.necesario,g.establecido,g.umbralEst,g.origen,g.gross,g.discount,sim.simNet,sim.diffNet,...incidenceValues(incidenceExport.groups.get(exportIncidenceKey(g))),g.net,g.observaciones];})];
+ const summaryRows=[resHeaders,...summary.map(g=>{const sim=simGroups.get(exportIncidenceKey(g))||{simNet:0,diffNet:0};return[g.dept,g.prov,g.dist,g.pdv,getApproval(g)?'SI':'NO',getApproval(g)?.aprobado_por||'',getApproval(g)?.aprobado_en||'',g.count,g.promedio,g.bestPDV,g.bestHours,g.umbral,g.consolidacion,g.retraslado,g.adicional,g.necesario,g.establecido,g.umbralEst,g.origen,g.gross,g.discount,sim.simNet,sim.diffNet,...incidenceValues(incidenceExport.groups.get(exportIncidenceKey(g))),g.net,g.observaciones];})];
  const pdvRows=summarizeByPDV(summary,simGroups,getApproval,incidenceExport.groups);
  const pdvHeaders=['AGRUPACION','PDV','DISTRITOS CUBIERTOS','GUIAS','PROMEDIO LOGRADO H','FILAS CON OK','GUIAS SIN CALCULO','BRUTO S/','DESCUENTOS S/',simLabel,diffLabel,'GUIAS AFECTADAS','NETO SIN INCIDENCIA S/','COMPENSACION S/','NETO FINAL S/'];
  const pdvSheet=[pdvHeaders,...pdvRows.map(g=>[groupName(g.pdv),g.pdv,g.distritos,g.guias,g.promedio,g.ok,g.pending,g.bruto,g.descuentos,g.simNet,g.diffNet,...incidenceValues(g),g.neto])];
@@ -1104,7 +1113,7 @@ function buildExportWorkbook(summary,details,settings,stats,ctx={}){
  for(const r of details){if(r.incidenciaHoras>0||r.incidenciaEstado==='SIN_FECHAS')incRows.push([r.guia,r.pdv,r.dept,r.prov,r.dist,r.recepcionAt||'',r.entregaAt||'',r.umbralEst,r.incidenciaHoras||0,r.umbralAjustado,r.netoSinIncidencia,r.neto,r.incidenciaCompensacion,r.incidenciaEstado,(r.incidenciaEventos||[]).map(e=>e.id).join(' | ')]);}
  const tarifRows=[['PDV','MODALIDAD','TARIFA ESTANDAR S/','DEPARTAMENTO/PROVINCIA/DISTRITO','TARIFA ZONAL S/']];
  for(const [pdv,t] of Object.entries(settings.tariffs||{})){tarifRows.push([pdv,t.mode,t.standard,'','']);for(const [key,value] of Object.entries(t.zones||{}))tarifRows.push([pdv,t.mode,t.standard,key.replaceAll('|',' / '),value]);}
- const ruleRows=[['PARAMETRO','VALOR'],['Periodo',settings.period||selectedPeriod()],['Periodo referencia',settings.refPeriod||selectedPeriod()],['Porcentaje reducción (%)',rule.rate],['Horas por bloque',rule.step],['Exceso máximo permitido (h)',rule.maxExcess],['Mínimo guías mejor PDV',settings.minGuides],['Umbral simulado (h)',base],['Neto simulado del Excel (S/)',totalSim],['Diferencia neto real - simulado (S/)',totalDiff],['Guías fuente',stats?.valid||''],['Duplicados descartados',stats?.duplicates||0],['Conflictos entre PDV',stats?.pdvConflicts||0],['Guías de otros meses excluidas',stats?.excludedOtherMonths||0],['Filas inválidas',stats?.invalid||0],['Simulación','Comparación únicamente; NO modifica liquidaciones ni parámetros guardados. Se utilizan solo guías con neto real y tarifa calculados.'],['Guías con horas de incidencia',details.filter(r=>r.incidenciaHoras>0).length],['Compensación por incidencias S/',M.money(details.reduce((sum,r)=>sum+(r.incidenciaCompensacion||0),0))],['Eventos aprobados',(settings.incidents||[]).length],['Regla exceso máximo','Pago 0% si horas excedentes > máximo (no >=)'],['Primera reducción','Inmediatamente al superar umbral; en cada frontera adicional, siguiente descuento']];
+ const ruleRows=[['PARAMETRO','VALOR'],['Periodo',settings.period||selectedPeriod()],['Periodo referencia',settings.refPeriod||selectedPeriod()],['Porcentaje reducción (%)',rule.rate],['Horas por bloque',rule.step],['Exceso máximo permitido (h)',rule.maxExcess],['Mínimo guías mejor PDV',settings.minGuides],['Umbral simulado (h)',base],['Neto simulado del Excel (S/)',totalSim],['Diferencia neto sin incidencia - simulado (S/)',totalDiff],['Guías fuente',stats?.valid||''],['Duplicados descartados',stats?.duplicates||0],['Conflictos entre PDV',stats?.pdvConflicts||0],['Guías de otros meses excluidas',stats?.excludedOtherMonths||0],['Filas inválidas',stats?.invalid||0],['Simulación','Sin horas de incidencia. Mismas tarifas y reglas; solo guías con neto real calculado. NO modifica liquidaciones ni parámetros guardados.'],['Diferencia vs simulación','Neto sin incidencia menos neto simulado: beneficio por umbral. Si faltan datos históricos, queda en blanco.'],['Guías con horas de incidencia',details.filter(r=>r.incidenciaHoras>0).length],['Compensación por incidencias S/',incidenceValues(incidenceExport.total)[2]],['Eventos aprobados',(settings.incidents||[]).length],['Regla exceso máximo','Pago 0% si horas excedentes > máximo (no >=)'],['Primera reducción','Inmediatamente al superar umbral; en cada frontera adicional, siguiente descuento']];
  const book=newStyledWorkbook();
  for(const [sheetName,data] of [['RESUMEN',summaryRows],['RESUMEN_PDV',pdvSheet],['RESUMEN_GRUPOS',groupSheet],['DETALLE',detailRows],['INCIDENCIAS',incRows],['TARIFAS',tarifRows],['REGLAS',ruleRows]])addStyledSheet(book,sheetName,data.map(row=>row.map(csvSafe)));
  return book;

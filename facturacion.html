@@ -8,14 +8,15 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script defer src="incidencias-core.js?v=20261201-calendario-v35"></script>
-<script defer src="motor-facturacion.js?v=20261213-pen-v40"></script>
+<script defer src="motor-facturacion.js?v=20261213-resumen-v41"></script>
 <script defer src="facturacion-cloud.js?v=20261201-calendario-v35"></script>
 <script defer src="facturacion-borradores-cloud.js"></script>
 <script defer src="facturacion-i18n.js?v=20261201-calendario-v35"></script>
 <script defer src="facturacion-tarifas-masivas.js"></script>
 <script defer src="penalidades-exportacion-grupos.js?v=20261213-pen-v40"></script>
 <script defer src="facturacion-penalidades.js?v=20261213-pen-v40"></script>
-<script defer src="facturacion.js?v=20261213-pen-v40"></script>
+<script defer src="facturacion-resumen-pdv.js?v=20261213-resumen-v41"></script>
+<script defer src="facturacion.js?v=20261213-resumen-v41"></script>
 <style>
 .summary-data-table th.inc-summary-head{min-width:104px;background:#e4eef8;color:#254a72}
 .summary-data-table th:nth-child(24){min-width:104px}
@@ -25,9 +26,13 @@
 .summary-data-table td.inc-money,.pdv-summary-table td.inc-money{white-space:nowrap}
 .pdv-summary-table th.inc-summary-head{min-width:104px;background:#e4eef8;color:#254a72}
 .pdv-summary-table td.inc-money.diff-positive{color:#167344;font-weight:600}
+
+#pdvSummaryBody td:last-child{white-space:nowrap;min-width:175px}.rp-open{color:#174c86!important;border-color:#9ab6d6!important}
+#rpDialog{width:min(1180px,96vw);max-width:96vw;max-height:92vh;padding:0;border:1px solid #b8c7da;border-radius:10px;background:#fff;color:#18273d;box-shadow:0 18px 65px #12243b40}#rpDialog::backdrop{background:#1a2d4766}#rpDialog .rp-body{padding:22px;overflow:auto;max-height:calc(92vh - 70px)}#rpReport h2{font-size:21px;margin:0 0 7px;color:#142c4c}#rpReport h3{font-size:15px;padding:8px 10px;background:#dce9f8;border-radius:5px;margin:15px 0 5px;color:#17395f}#rpReport p{margin:5px 0}#rpReport .rp-subtitle{font-weight:700}#rpReport .rp-period{font-size:13px}#rpReport table{border-collapse:collapse;width:100%;font-size:12px;table-layout:auto}#rpReport td,#rpReport th{border:1px solid #c8d4e2;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;max-width:none;text-align:left}#rpReport th{background:#e3edf9;color:#17395f}#rpReport tbody tr:nth-child(odd){background:#f4f7fb}#rpReport .rp-metrics td:first-child{font-weight:600;width:57%}#rpReport .rp-metrics td:last-child{text-align:right;font-variant-numeric:tabular-nums}#rpReport .rp-final td,#rpReport tfoot td{background:#e3f3e9;font-weight:700;color:#155b39}#rpReport .rp-final td{font-size:16px}#rpReport .rp-pen td:nth-last-child(-n+6),#rpReport .rp-pen th:nth-last-child(-n+6){text-align:right}#rpReport .rp-table-wrap{overflow:auto}#rpReport .rp-pen-totals{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #c8d4e2;border-radius:5px;overflow:hidden}#rpReport .rp-pen-totals div{padding:10px;text-align:center;background:#f4f7fb;border-right:1px solid #c8d4e2}#rpReport .rp-pen-totals div:last-child{background:#e3f3e9;border:0;color:#155b39}#rpReport .rp-pen-totals span,#rpReport .rp-pen-totals b{display:block}#rpReport .rp-note{font-size:11px;color:#43566f}#rpDialog .rp-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #c8d4e2;flex-wrap:wrap}#rpStatus{flex:1;font-size:12px;color:#43566f;min-width:120px}#rpReport .rp-pen tfoot td{position:static}
+@media(max-width:650px){#rpDialog .rp-body{padding:12px}#rpReport .rp-pen{min-width:850px}#rpReport .rp-pen-totals{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head><body>
-<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V4.0 · penalidades vinculadas y liquidación</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
+<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V4.1 · resumen imprimible y penalidades vinculadas</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
 <section id="authPanel" class="auth-layout">
  <form id="authForm" class="panel auth-card">
   <h2>Iniciar sesión</h2><p>Utiliza el mismo usuario y contraseña que en Gestión de Guías.</p>
@@ -110,6 +115,7 @@
  <p class="pdv-summary-note">Vínculos compartidos en Supabase. Un periodo de Penalidades solo puede descontarse en una Facturación. Se excluyen simulaciones. Las penalidades se descuentan por PDV y periodo, nunca por distrito ni por guía de facturación. Se muestran también PDV sin facturación. Congelar conserva la copia y no permite desvincular posteriormente. Los filtros de esta sección solo afectan su vista.</p>
 </details>
 <dialog id="factPenDialog" style="width:min(1100px,95vw);max-height:88vh"><div class="section-heading"><h2 id="factPenTitle">Detalle de penalidades</h2><button type="button" class="quiet" id="factPenDialogClose">Cerrar</button></div><p id="factPenDetailStatus" role="status"></p><div class="table-wrap" style="max-height:60vh;overflow:auto"><table><thead><tr><th>Periodo</th><th>Penalidad</th><th>Motivo</th><th>Guías únicas</th><th>Filas</th><th>Monto inicial</th><th>Base ajustada</th><th>Exonerado</th><th>Monto final</th></tr></thead><tbody id="factPenDetailBody"></tbody></table></div><p>Los importes de ajuste y conciliación no corresponden a guías. Una guía puede tener más de una penalidad.</p></dialog>
+<dialog id="rpDialog" aria-label="Resumen de facturación y penalidades"><div class="rp-body"><section id="rpReport"></section></div><div class="rp-actions"><span id="rpStatus" role="status" aria-live="polite"></span><button type="button" class="quiet" id="rpCopy" disabled>Copiar imagen</button><button type="button" class="primary" id="rpDownload" disabled>Generar imagen</button><button type="button" class="quiet" id="rpClose">Cerrar</button></div></dialog>
 <div id="summaryTableShell" class="summary-table-shell">
  <div class="summary-selection-toolbar" role="group" aria-label="Selección y configuración masiva">
    <strong id="summarySelectionCount" aria-live="polite">0 filas seleccionadas</strong>

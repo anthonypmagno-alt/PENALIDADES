@@ -1,4 +1,4 @@
-/* Facturación PDV V4.0 - Penalidades vinculadas; motor de facturación sin cambios. */
+/* Facturación PDV V4.1 - Penalidades vinculadas; motor de facturación sin cambios. */
 (()=>{'use strict';
 const M=window.FacturacionMotor,Cloud=window.FacturacionCloud,Drafts=window.FacturacionBorradores,$=id=>document.getElementById(id),money=n=>n==null?'—':new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(n),fnum=(n,dp=2)=>n==null?'—':new Intl.NumberFormat('es-PE',{minimumFractionDigits:0,maximumFractionDigits:dp}).format(n),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),csvSafe=v=>typeof v==='string'&&/^[=+@\-\t\r]/.test(v)?"'"+v:v;
 let tariffDistricts=[],zoneRateDraft=new Map(),selectedTariffDistricts=new Set(),tariffPeriod=null,zoneSearchTimer=null,tariffImportDraft=null,tariffImportSaving=false;
@@ -482,10 +482,10 @@ function updatePDVGroupActions(){
  $('pdvGroupDelete').disabled=!g||groupBusy;
 }
 function memberPDVRowHTML(row){const checked=selectedGroupPDVs.has(row.pdv),gname=groupNameForPDV(row.pdv);
- return `<tr class="pdv-group-member" data-group-pdv-row="${safe(row.pdv)}"><td><input type="checkbox" data-group-pdv="${safe(row.pdv)}" ${checked?'checked':''} aria-label="Seleccionar PDV ${safe(row.pdv)}"></td><td><b>${safe(row.pdv)}</b><small class="pdv-group-caption">${gname==='SIN GRUPO'?'':safe(gname)}</small></td><td>${fnum(row.distritos,0)}</td><td>${fnum(row.guias,0)}</td><td>${th(row.promedio)}</td><td>${fnum(row.ok,0)}</td><td>${fnum(row.pending,0)}</td><td>${money(row.bruto)}</td><td>${money(row.descuentos)}</td><td class="simulated-amount">${money(row.simNet)}</td><td class="${differenceClass(row.diffNet)}">${formatDifference(row.diffNet)}</td>${incidenceCells(row)}<td class="amount">${money(row.neto)}</td><td><button type="button" class="btn-mini" data-pdv-drill="${safe(row.pdv)}">Ver distritos</button></td></tr>`;
+ return `<tr class="pdv-group-member" data-group-pdv-row="${safe(row.pdv)}"><td><input type="checkbox" data-group-pdv="${safe(row.pdv)}" ${checked?'checked':''} aria-label="Seleccionar PDV ${safe(row.pdv)}"></td><td><b>${safe(row.pdv)}</b><small class="pdv-group-caption">${gname==='SIN GRUPO'?'':safe(gname)}</small></td><td>${fnum(row.distritos,0)}</td><td>${fnum(row.guias,0)}</td><td>${th(row.promedio)}</td><td>${fnum(row.ok,0)}</td><td>${fnum(row.pending,0)}</td><td>${money(row.bruto)}</td><td>${money(row.descuentos)}</td><td class="simulated-amount">${money(row.simNet)}</td><td class="${differenceClass(row.diffNet)}">${formatDifference(row.diffNet)}</td>${incidenceCells(row)}<td class="amount">${money(row.neto)}</td><td><button type="button" class="btn-mini" data-pdv-drill="${safe(row.pdv)}">Ver distritos</button>${Cloud.admin()?` <button type="button" class="btn-mini rp-open" data-rp-pdv="${safe(row.pdv)}">Ver resumen</button>`:''}</td></tr>`;
 }
 function groupSummaryRowHTML(group){const a=aggregatePDVRows(group.rows),isCollapsed=collapsedGroups.has(group.id);
- return `<tr class="pdv-group-subtotal" data-group-id="${safe(group.id)}"><td><button class="pdv-group-collapse" type="button" data-group-toggle="${safe(group.id)}" aria-expanded="${!isCollapsed}" title="Mostrar u ocultar PDV">${isCollapsed?'▸':'▾'}</button></td><td><strong>${safe(group.name)}</strong><small>${fnum(group.rows.length,0)} PDV</small></td><td>${fnum(a.distritos,0)}</td><td>${fnum(a.guias,0)}</td><td>${th(a.promedio)}</td><td>${fnum(a.ok,0)}</td><td>${fnum(a.pending,0)}</td><td>${money(a.bruto)}</td><td>${money(a.descuentos)}</td><td>${money(a.simNet)}</td><td class="${differenceClass(a.diffNet)}">${formatDifference(a.diffNet)}</td>${incidenceCells(a)}<td class="amount">${money(a.neto)}</td><td>${group.id==='__SIN_GRUPO__'?'':`<button type="button" class="btn-mini" data-group-drill="${safe(group.id)}">Ver grupo</button>`}</td></tr>`;
+ return `<tr class="pdv-group-subtotal" data-group-id="${safe(group.id)}"><td><button class="pdv-group-collapse" type="button" data-group-toggle="${safe(group.id)}" aria-expanded="${!isCollapsed}" title="Mostrar u ocultar PDV">${isCollapsed?'▸':'▾'}</button></td><td><strong>${safe(group.name)}</strong><small>${fnum(group.rows.length,0)} PDV</small></td><td>${fnum(a.distritos,0)}</td><td>${fnum(a.guias,0)}</td><td>${th(a.promedio)}</td><td>${fnum(a.ok,0)}</td><td>${fnum(a.pending,0)}</td><td>${money(a.bruto)}</td><td>${money(a.descuentos)}</td><td>${money(a.simNet)}</td><td class="${differenceClass(a.diffNet)}">${formatDifference(a.diffNet)}</td>${incidenceCells(a)}<td class="amount">${money(a.neto)}</td><td>${group.id==='__SIN_GRUPO__'?'':`<button type="button" class="btn-mini" data-group-drill="${safe(group.id)}">Ver grupo</button>`}${Cloud.admin()&&group.id!=='__SIN_GRUPO__'?` <button type="button" class="btn-mini rp-open" data-rp-group="${safe(group.id)}">Ver resumen</button>`:''}</td></tr>`;
 }
 async function saveSelectedPDVGroup(){
  if(groupBusy||!Cloud.admin())return;
@@ -1399,6 +1399,7 @@ function bindEvents(){document.querySelectorAll('[data-tab]').forEach(btn=>btn.a
  installFilterSearches();
  bindPDVGroupEvents();
  $('pdvSummaryBody').addEventListener('click',e=>{
+   const rp=e.target.closest('[data-rp-pdv],[data-rp-group]');if(rp){void openResumenPDV(rp.dataset.rpPdv,rp.dataset.rpGroup);return;}
    const toggle=e.target.closest('[data-group-toggle]');if(toggle){const id=toggle.dataset.groupToggle;collapsedGroups.has(id)?collapsedGroups.delete(id):collapsedGroups.add(id);renderPDVSummary();return;}
    const drillGroup=e.target.closest('[data-group-drill]');if(drillGroup){$('pdvGroupFilter').value=drillGroup.dataset.groupDrill;selectedPDVs.clear();renderPDVFilter();applyFilters();$('summaryTableShell').scrollIntoView({behavior:'smooth',block:'start'});return;}
    const b=e.target.closest('[data-pdv-drill]');if(!b)return;selectedPDVs=new Set([b.dataset.pdvDrill]);renderPDVFilter();applyFilters();$('summaryTableShell').scrollIntoView({behavior:'smooth',block:'start'});
@@ -1482,7 +1483,7 @@ async function initialize(){
   if(!('indexedDB'in window))throw Error('Tu navegador no tiene IndexedDB habilitado.');
   db=await openDB();dbReady=true;config=initialConfig();
   $('period').value=todayMonth();
-  bindEvents();bindCloudEvents();bindPenaltyEvents();
+  bindEvents();bindCloudEvents();bindPenaltyEvents();bindResumenPDV();
   const p=await Cloud.restore();
   if(p)await showApp(p);
   else $('authStatus').textContent='Inicia sesión con tu cuenta existente. Debes tener acceso al módulo Facturación.';
@@ -1491,7 +1492,7 @@ async function initialize(){
 
 const FP=window.FacturacionPenalidades;
 let penLoaded=null,penBusy=false,penGeneration=0,penError='',penDetailGeneration=0;
-function penReset(){++penGeneration;++penDetailGeneration;penLoaded=null;penError='';penBusy=false;if($('factPenDialog')?.open)$('factPenDialog').close();if($('factPenBody'))renderPenaltyPanel();}
+function penReset(){resetResumenPDV();++penGeneration;++penDetailGeneration;penLoaded=null;penError='';penBusy=false;if($('factPenDialog')?.open)$('factPenDialog').close();if($('factPenBody'))renderPenaltyPanel();}
 function penStatus(msg,err=false){const x=$('factPenStatus');x.textContent=msg;x.classList.toggle('is-error',err);}
 function penIsCurrent(){return penLoaded?.period===selectedPeriod()&&Cloud.admin()&&!penError;}
 function renderPenaltyPanel(){if(!$('factPenBody'))return;const current=penIsCurrent()?penLoaded:null,links=current?.links,freeze=!!links?.cerrado_en;
@@ -1518,5 +1519,29 @@ function penAddSheets(book,snap,details,fullCounts,groupFor=groupNameForPDV,penO
 async function penFullExport(){if(!Cloud.admin()||!incidenciasReady||periodLoading||batchExportBusy||!result)return;const period=selectedPeriod();batchExportBusy=true;$('factPenFullExport').disabled=true;try{const details=result?.details||[],summary=result?.summary||[],settings=structuredClone({...config,period,refPeriod:$('refPeriod').value}),stats=structuredClone(sourceStats||{}),snap=await penExportSnapshot(period);if(!snap)throw Error('No hay penalidades vinculadas.');if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');const book=buildExportWorkbook(summary,details,settings,stats);penAddSheets(book,snap,details,FP.counts(details));if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');await downloadStyledWorkbook(book,'LIQUIDACION_COMPLETA_'+period);}catch(e){notify(e.message,true);}finally{batchExportBusy=false;renderPenaltyPanel();}}
 function bindPenaltyEvents(){ $('factPenPeriod').addEventListener('change',()=>{$('factPenLink').disabled=penBusy||!$('factPenPeriod').value;});$('factPenLink').addEventListener('click',()=>penChange('vincular',$('factPenPeriod').value));$('factPenRefresh').addEventListener('click',loadPenaltyPanel);$('factPenFreeze').addEventListener('click',penFreeze);$('factPenLinks').addEventListener('click',e=>{const b=e.target.closest('[data-pen-unlink]');if(b)penChange('desvincular',b.dataset.penUnlink);});$('factPenBody').addEventListener('click',e=>{const b=e.target.closest('[data-pen-detail]');if(b)penShowDetail(b.dataset.penDetail);});$('factPenDialogClose').addEventListener('click',()=>{++penDetailGeneration;$('factPenDialog').close();});$('factPenSearch').addEventListener('input',renderPenaltyPanel);$('factPenGroup').addEventListener('change',renderPenaltyPanel);$('factPenFullExport').addEventListener('click',penFullExport);}
 
+let rpGeneration=0,rpModel=null,rpBlob=null,rpPeriod='',rpSession='',rpSource=null,rpIncReady=false;
+function resetResumenPDV(){++rpGeneration;rpModel=null;rpBlob=null;if($('rpDialog')?.open)$('rpDialog').close();}
+function rpButtons(enabled){$('rpDownload').disabled=!enabled;$('rpCopy').disabled=!enabled;}
+async function openResumenPDV(pdv,groupId){
+ if(!Cloud.admin()||!result||periodLoading||!config)return notify('Carga y calcula el periodo antes de consultar el resumen.',true);
+ const period=selectedPeriod(),session=Cloud.user()?.id,source=result,rule=structuredClone(config.rule),incReady=incidenciasReady,group=!!groupId;
+ const title=group?pdvGroups.find(g=>g.id===groupId)?.nombre:pdv;if(!title)return;
+ const members=new Set(group?[...pdvGroupMembership].filter(([,id])=>id===groupId).map(([p])=>M.normalizePDV(p)):[M.normalizePDV(pdv)]);
+ const details=source.details.filter(r=>members.has(M.normalizePDV(r.pdv)));
+ const gen=++rpGeneration;rpModel=null;rpBlob=null;rpPeriod=period;rpSession=session;rpSource=source;rpIncReady=incReady;$('rpReport').innerHTML='';rpButtons(false);$('rpStatus').textContent='Consultando penalidades vinculadas…';if(!$('rpDialog').open)$('rpDialog').showModal();
+ const valid=()=>gen===rpGeneration&&$('rpDialog').open&&period===selectedPeriod()&&session===Cloud.user()?.id&&Cloud.admin()&&source===result&&incReady===incidenciasReady;
+ try{const loaded=await FP.load(Cloud.create(),period);if(!valid())throw Error('Cambió el periodo o cálculo. Vuelve a abrir el resumen.');
+ const snap=loaded.links.periodos.length?await FP.materialize(Cloud.create(),loaded,members,t=>{if(valid())$('rpStatus').textContent=t;}):{periodo:period,periodos:[],registros:[]};
+ if(!valid())throw Error('Cambió el periodo o cálculo. Vuelve a abrir el resumen.');
+ rpModel=window.FacturacionResumenPDV.build({title,period,details,snapshot:snap,rule,group,area:group?'':groupNameForPDV(pdv)==='SIN GRUPO'?'':groupNameForPDV(pdv),members:[...members],incidenciasReady:incReady});$('rpReport').innerHTML=window.FacturacionResumenPDV.html(rpModel);$('rpStatus').textContent='';
+ // Preparar el PNG antes del clic para conservar la activación de portapapeles.
+ rpBlob=await window.FacturacionResumenPDV.png(rpModel);if(!valid()){rpBlob=null;throw Error('Cambió el periodo o cálculo. Vuelve a abrir el resumen.');}rpButtons(true);
+ }catch(e){if(gen===rpGeneration){rpButtons(false);$('rpStatus').textContent=e.message;}}
+}
+function bindResumenPDV(){const d=$('rpDialog');$('rpClose').addEventListener('click',resetResumenPDV);d.addEventListener('close',()=>{++rpGeneration;rpModel=null;rpBlob=null;rpButtons(false);});
+ const ready=()=>rpBlob&&rpModel&&Cloud.admin()&&rpPeriod===selectedPeriod()&&rpSession===Cloud.user()?.id&&rpSource===result&&rpIncReady===incidenciasReady;
+ $('rpDownload').addEventListener('click',()=>{if(!ready())return;const u=URL.createObjectURL(rpBlob),a=document.createElement('a');a.href=u;a.download=rpModel.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);$('rpStatus').textContent='Imagen PNG generada.';});
+ $('rpCopy').addEventListener('click',async()=>{if(!ready())return;try{if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('Portapapeles no disponible.');await navigator.clipboard.write([new ClipboardItem({'image/png':rpBlob})]);$('rpStatus').textContent='Imagen copiada.';}catch(e){$('rpStatus').textContent='No se pudo copiar. Usa Generar imagen para descargar el PNG.';}});
+}
 window.addEventListener('DOMContentLoaded',initialize);
 })();

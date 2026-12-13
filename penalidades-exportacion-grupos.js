@@ -344,10 +344,10 @@
     const observer=new MutationObserver(()=>{if(mount(doc))observer.disconnect()});
     observer.observe(doc.documentElement,{childList:true,subtree:true});
   }
-  const api={selectRecords,createAccumulator,addRecord,workbookData,createWorkbook,collectGroup,install,roundCents,planJobs,selectMarked,createStyledBuffer,collectRecords,guideRow,detailHeaders};
+  const api={selectRecords,createAccumulator,addRecord,workbookData,createWorkbook,collectGroup,install,roundCents,planJobs,selectMarked,createStyledBuffer,collectRecords,guideRow,detailHeaders,detailWidths,appliedCost,getItemPercent,loadRates,isSimulation};
   root.PenalidadesExcelAgrupaciones=api;
   if(typeof module==='object'&&module?.exports)module.exports=api;
-  if(typeof document!=='undefined'){
+  if(typeof document!=='undefined'&&!document.getElementById('factPenaltyPanel')){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>install(document),{once:true});else install(document);
   }
 })(typeof window!=='undefined'?window:globalThis);

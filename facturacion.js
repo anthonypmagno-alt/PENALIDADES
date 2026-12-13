@@ -1,4 +1,4 @@
-/* Facturación PDV V3.8 - simulación sin incidencias y beneficio de umbral independiente. */
+/* Facturación PDV V4.0 - Penalidades vinculadas; motor de facturación sin cambios. */
 (()=>{'use strict';
 const M=window.FacturacionMotor,Cloud=window.FacturacionCloud,Drafts=window.FacturacionBorradores,$=id=>document.getElementById(id),money=n=>n==null?'—':new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(n),fnum=(n,dp=2)=>n==null?'—':new Intl.NumberFormat('es-PE',{minimumFractionDigits:0,maximumFractionDigits:dp}).format(n),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),csvSafe=v=>typeof v==='string'&&/^[=+@\-\t\r]/.test(v)?"'"+v:v;
 let tariffDistricts=[],zoneRateDraft=new Map(),selectedTariffDistricts=new Set(),tariffPeriod=null,zoneSearchTimer=null,tariffImportDraft=null,tariffImportSaving=false;
@@ -163,6 +163,7 @@ async function loadPeriodInternal({skipRemote=false}={}){
  $('srcBadge').textContent=src?`${fnum(rows.length,0)} guías · ${src.stats?.duplicates||0} duplicadas omitidas · ${src.stats?.high||0} >720 h`:'Sin registros';
  rememberWorkingState();syncStatus('Configuración de '+p+' recuperada de Supabase');
  void refreshApprovedIncidents();
+ void loadPenaltyPanel();
 }
 async function chooseReferenceRows(){
  const rp=$('refPeriod').value||selectedPeriod();if(rp===selectedPeriod())return rows;
@@ -387,7 +388,7 @@ function renderSimulationInfo(){
 }
 function formatDifference(n){return n==null?'—':(n>0?'+':'')+money(n);}
 function differenceClass(n){return n>0?'diff-positive':n<0?'diff-negative':'diff-neutral';}
-function renderAll(){renderKPIs();renderIncidenceSummary();renderPDVSummary();renderSummary();renderDetail();renderSimulationInfo();renderTariffs();renderCloseStatus();}
+function renderAll(){renderPenaltyPanel();renderKPIs();renderIncidenceSummary();renderPDVSummary();renderSummary();renderDetail();renderSimulationInfo();renderTariffs();renderCloseStatus();}
 function renderIncidenceSummary(){
  const el=$('incEventsStatus');if(!el)return;
  if(!incidenciasReady){el.textContent='IMPORTES PROVISIONALES · Calendario sin verificar: '+(incidenciasError||'Consulta pendiente');el.classList.add('is-error');return;}
@@ -567,9 +568,10 @@ function renderDetail(){const list=view.details,per=100,n=Math.max(1,Math.ceil(l
  $('detPage').textContent=`Página ${detPage+1} de ${n} · ${fnum(list.length,0)} registros`;$('detPrev').disabled=detPage<=0;$('detNext').disabled=detPage>=n-1;
 }
 function renderTariffs(){const list=[...new Set([...(result?.summary||[]).map(g=>g.pdv),...Object.keys(config.tariffs||{})])].sort();$('tariffBody').innerHTML=list.length?list.map(p=>{const t=config.tariffs[p]||{},zones=Object.keys(t.zones||{}).filter(k=>M.num(t.zones[k])!==null);return `<tr><td><b>${safe(p)}</b></td><td>${safe(t.mode||'NO DEFINIDA')}</td><td>${money(M.num(t.standard))}</td><td>${zones.length}</td><td><button class="btn-mini" data-tariff="${safe(p)}">Configurar</button></td></tr>`}).join(''):'<tr><td colspan="5" class="empty">No hay PDV cargados.</td></tr>';}
-function renderCloseStatus(){const t=result?.totals||null;if(!t){$('closeTitle').textContent='Sin guías cargadas';$('closeMessage').textContent='Carga un archivo para comenzar.';$('btnClose').disabled=true;return;}
+function renderCloseStatus(){if($('factPenFullExport'))$('factPenFullExport').disabled=penBusy||!penIsCurrent()||!penLoaded?.links.periodos.length||!incidenciasReady||!result;renderPenaltyPanel();const t=result?.totals||null;if(!t){$('closeTitle').textContent='Sin guías cargadas';$('closeMessage').textContent='Carga un archivo para comenzar.';$('btnClose').disabled=true;return;}
  $('closeTitle').textContent=`Periodo ${selectedPeriod()} · ${fnum(t.guias,0)} guías`;$('closeMessage').textContent=(sourceStats?.pdvConflicts>0)?`Existen ${sourceStats.pdvConflicts} guías con más de un PDV en el Excel. Corrige esos casos en el archivo original y vuelve a importar antes del cierre.`:t.pendientes?`${fnum(t.pendientes,0)} guías no tienen tarifa o tiempo base. Debes resolverlas antes de finalizar. El cierre usa TODAS las guías del periodo, no solo los filtros visibles.`:`Todas las ${fnum(t.calculadas,0)} guías tienen tarifa y tiempo base. Puedes congelar una versión final de esta liquidación.`;$('btnClose').disabled=t.pendientes>0||(sourceStats?.pdvConflicts||0)>0||importing||!incidenciasReady||t.incidenciaSinFechas>0;
  if(!incidenciasReady)$('closeMessage').textContent+=' Calendario no verificado: '+incidenciasError+'; cierre bloqueado.';
+ if(penBusy||!penIsCurrent()||penLoaded.links.periodos.length&&!penLoaded.links.cerrado_en){$('btnClose').disabled=true;$('closeMessage').textContent+=' Verifica los vínculos de Penalidades y congélalos antes del cierre, si existen.';}
  if(t.incidenciaSinFechas)$('closeMessage').textContent+=' '+t.incidenciaSinFechas+' guías de PDV afectados requieren horas de recepción–entrega verificadas; cierre bloqueado.';
 }
 function openTime(k){const g=result?.summary.find(x=>x.key===k);if(!g)return;currentTimeKey=k;const t=config.times[k]||{};$('timeIdentity').textContent=`${g.pdv} · ${g.dept} / ${g.prov} / ${g.dist} · Mejor tiempo: ${th(g.bestHours)}`;
@@ -1046,6 +1048,7 @@ async function exportBatch(kind){
   const membership=new Map(pdvGroupMembership),groups=structuredClone(pdvGroups),groupNames=new Map([...membership].map(([p,id])=>[p,groups.find(g=>g.id===id)?.nombre||'SIN GRUPO']));
   const details=allGroups?result.details:view.details,summary=allGroups?accumulate(details).summary:view.summary;
   if(!details.length)throw Error('No hay guías para exportar en el alcance seleccionado.');
+  const fullCounts=FP.counts(result.details),snap=await penExportSnapshot(period,penScope(details,allGroups));if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');
   const approvals=new Map(summary.map(g=>[g.key,approvalFor(g)]));
   const ctx={base,membership,groups,groupNames,approvals};
   const buckets=new Map();
@@ -1054,8 +1057,10 @@ async function exportBatch(kind){
   const nameFor=key=>kind==='pdv'?key:(groupById.get(key)||'SIN_AGRUPACION');
   for(const r of details){const key=keyFor(r.pdv);if(!buckets.has(key))buckets.set(key,{name:nameFor(key),details:[],summary:[],pdvs:new Set()});const b=buckets.get(key);b.details.push(r);b.pdvs.add(r.pdv);}
   for(const g of summary)buckets.get(keyFor(g.pdv))?.summary.push(g);
+  if(allGroups&&snap)for(const r of snap.registros){const key=keyFor(r.pdv);if(!buckets.has(key))buckets.set(key,{name:nameFor(key),details:[],summary:[],pdvs:new Set()});buckets.get(key).pdvs.add(r.pdv);}
   const entries=[...buckets.values()].sort((a,b)=>a.name.localeCompare(b.name,'es'));
-  const makeBook=b=>buildExportWorkbook(b.summary,b.details,{...settings,tariffs:Object.fromEntries(Object.entries(settings.tariffs||{}).filter(([p])=>b.pdvs.has(p)))},stats,ctx);
+  const subSnap=b=>snap?FP.scoped(snap,new Set([...b.pdvs].map(M.normalizePDV))):null;
+  const makeBook=b=>penAddSheets(buildExportWorkbook(b.summary,b.details,{...settings,tariffs:Object.fromEntries(Object.entries(settings.tariffs||{}).filter(([p])=>b.pdvs.has(p)))},stats,ctx),subSnap(b),b.details,fullCounts,p=>groupNames.get(p)||'SIN GRUPO');
   // Un único grupo se descarga directamente; por PDV siempre se entrega ZIP.
   if(kind==='groups'&&entries.length===1){const b=entries[0];batchExportStatus('Generando Excel de '+b.name+'…');const bytes=await makeBook(b).xlsx.writeBuffer();if(!Cloud.admin()||selectedPeriod()!==period)throw Error('Se cambió el periodo o la sesión; se canceló la exportación.');downloadExportBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),exportFilename(`FACTURACION_${period}_GRUPO_${b.name}`)+'.xlsx');batchExportStatus(`Excel generado: ${b.name} · ${fnum(b.details.length,0)} guías.`);return;}
   if(!window.JSZip)throw Error('No se cargó JSZip. Revisa la conexión y actualiza la página.');
@@ -1066,6 +1071,7 @@ async function exportBatch(kind){
    await new Promise(r=>setTimeout(r,0));
    const workbook=makeBook(b),bytes=await workbook.xlsx.writeBuffer();
    zip.file(`${String(i+1).padStart(3,'0')}_${exportFilename(`FACTURACION_${period}_${b.name}`)}.xlsx`,bytes);
+   const ps=subSnap(b);if(ps?.registros.length){const pb=newStyledWorkbook();penAddSheets(pb,ps,[],null,groupNameForPDV,true);zip.file(`${String(i+1).padStart(3,'0')}_${exportFilename(`PENALIDADES_${period}_${b.name}`)}.xlsx`,await pb.xlsx.writeBuffer());}
   }
   batchExportStatus('Comprimiendo ZIP…');
   const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
@@ -1118,7 +1124,7 @@ function buildExportWorkbook(summary,details,settings,stats,ctx={}){
  for(const [sheetName,data] of [['RESUMEN',summaryRows],['RESUMEN_PDV',pdvSheet],['RESUMEN_GRUPOS',groupSheet],['DETALLE',detailRows],['INCIDENCIAS',incRows],['TARIFAS',tarifRows],['REGLAS',ruleRows]])addStyledSheet(book,sheetName,data.map(row=>row.map(csvSafe)));
  return book;
 }
-async function exportData(summary,details,name,settings,stats){await downloadStyledWorkbook(buildExportWorkbook(summary,details,settings,stats),name);}
+async function exportData(summary,details,name,settings,stats,opts={}){const book=buildExportWorkbook(summary,details,settings,stats);if(Cloud.admin()&&settings.penaltyClose){let snap=await FP.snapshot(Cloud.create(),settings.penaltyClose.period,opts.full?null:new Set(details.map(r=>M.normalizePDV(r.pdv))));if(Date.parse(snap.cerrado_en)!==Date.parse(settings.penaltyClose.closedAt))throw Error('El cierre de penalidades no coincide con el histórico.');if(!opts.full)snap=FP.scoped(snap,new Set(details.map(r=>M.normalizePDV(r.pdv))));penAddSheets(book,snap,details,opts.full?FP.counts(details):opts.counts||new Map());}await downloadStyledWorkbook(book,name);}
 
 async function exportCurrent(){
  if(!Cloud.admin())return notify('Acción restringida.',true);if(!incidenciasReady||periodLoading)return notify('Verifica el calendario antes de exportar importes.',true);if(batchExportBusy)return;applyFilters();
@@ -1127,7 +1133,7 @@ async function exportCurrent(){
  try{const details=view.details,summary=view.summary,period=selectedPeriod(),configSnapshot=structuredClone({...config,period,refPeriod:$('refPeriod').value});
   const name=`FACTURACION_${period}_${selectedPDVs.size?Array.from(selectedPDVs).join('_'):'SELECCION'}`;
   setStatus(`Generando Excel de ${fnum(details.length,0)} guías filtradas…`);
-  const book=buildExportWorkbook(summary,details,configSnapshot,sourceStats);const bytes=await book.xlsx.writeBuffer();
+  const fullCounts=FP.counts(result?.details||[]),allScope=!selectedPDVs.size&&!['fDept','fProv','fDist','fSearch','fEstado','pdvGroupFilter',...summaryFilterIds].some(id=>$(id).value)&&details.length===result?.details.length;const snap=await penExportSnapshot(period,penScope(details,allScope));if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');const book=buildExportWorkbook(summary,details,configSnapshot,sourceStats);penAddSheets(book,snap,details,fullCounts);const bytes=await book.xlsx.writeBuffer();
   if(!Cloud.admin()||selectedPeriod()!==period)throw Error('Se cambió el periodo o la sesión; se canceló la exportación.');
   downloadExportBlob(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),exportFilename(name)+'.xlsx');
   setStatus(`Excel generado: ${fnum(details.length,0)} guías del filtro actual.`);
@@ -1135,7 +1141,7 @@ async function exportCurrent(){
 }
 async function closePeriod(){
  if(!Cloud.admin())return notify('Solo administrador puede cerrar liquidaciones.',true);
- if(importing||periodLoading)return notify('Espera a que se complete la carga del periodo.',true);
+ if(importing||periodLoading||penBusy)return notify('Espera a que se complete la carga del periodo y los vínculos.',true);
  if(!incidenciasReady)return notify('Verifica la sincronización del calendario antes de cerrar.',true);
  // Consultar otra vez justo antes del cierre: nunca publicar con eventos desactualizados.
  const closingPeriod=selectedPeriod(),closingConfig=config,closingRequest=incidenceRequest;
@@ -1152,13 +1158,15 @@ async function closePeriod(){
  if(result?.totals?.incidenciaSinFechas)return notify('Faltan fechas exactas en '+result.totals.incidenciaSinFechas+' guías vinculadas a PDV con eventos; no se puede cerrar.',true);
  if(!result||!result.details.length)return;
  const total=result.totals;
+ let penaltyClose;try{penaltyClose=await FP.control(Cloud.create(),closingPeriod);if(penaltyClose.periodos.length&&!penaltyClose.cerrado_en)throw Error('Congela primero las penalidades vinculadas.');if(penaltyClose.periodos.length&&!penaltyClose.autorizado)throw Error('No tienes permiso de Penalidades.');}catch(e){return notify('No se pudo validar los vínculos: '+e.message,true);}
+ if(closingPeriod!==selectedPeriod()||closingConfig!==config||!Cloud.admin())return notify('Cambió el periodo o sesión.',true);
  if(total.pendientes){notify('Hay '+total.pendientes+' guías sin tiempo base o tarifa. No se puede finalizar.',true);return;}
  if(sourceStats?.pdvConflicts>0){notify('Corrige los conflictos de guías asignadas a varios PDV.',true);return;}
  const list=await Cloud.listSettlements(),version=list.filter(x=>x.periodo===selectedPeriod()).reduce((n,x)=>Math.max(n,x.version),0)+1;
  if(!confirm(`¿PUBLICAR CIERRE ${selectedPeriod()} (versión estimada ${version}) con ${total.guias} guías y NETO ${money(total.neto)}?
 
 La publicación comparte datos SOLO con usuarios y PDV autorizados. Un cierre finalizado no se puede modificar.`))return;
- const payload={period:selectedPeriod(),config:structuredClone({...config,period:selectedPeriod(),refPeriod:$('refPeriod').value}),
+ const payload={period:selectedPeriod(),config:structuredClone({...config,period:selectedPeriod(),refPeriod:$('refPeriod').value,penaltyClose:penaltyClose.cerrado_en?{period:closingPeriod,closedAt:penaltyClose.cerrado_en,periods:penaltyClose.periodos}:null}),
   stats:structuredClone(sourceStats||{}),summary:result.summary.map(g=>({...g,revisionOk:!!approvalFor(g),revisionPor:approvalFor(g)?.aprobado_por||null,revisionEn:approvalFor(g)?.aprobado_en||null})),details:result.details,
   totals:structuredClone(total),source:'Excel local de guías'};
  $('btnClose').disabled=true;
@@ -1191,7 +1199,7 @@ async function exportSnapshot(id){
    Cloud.readSummary(id),Cloud.readAllDetails(id,{},(n,total)=>setStatus(`Leyendo ${fnum(n,0)} / ${fnum(total,0)} guías…`)),Cloud.readPrivate(id)
   ]);
   await exportData(summary,details,`FACTURACION_FINALIZADA_${item.periodo}_V${item.version}`,
-   privateData.configuracion,privateData.estadisticas);
+   privateData.configuracion,privateData.estadisticas,{full:true});
   setStatus('Histórico exportado: '+item.periodo+' V'+item.version);
  }catch(e){notify('Error exportando historial: '+e.message,true);}
 }
@@ -1317,7 +1325,7 @@ async function exportPublished(){
    }
   }
   await exportData(summary,details,`FACTURACION_PUBLICADA_${publishedCurrent.periodo}_V${publishedCurrent.version}_${pdv||'MIS_PDV'}`,
-    settings,stats);
+    settings,stats,{full:!pdv&&!guia,counts:guia?null:FP.counts(details)});
   renderPublishedSummary();notify('Excel publicado generado para los PDV autorizados.');
  }catch(e){notify('Error exportando: '+e.message,true);}
  finally{btn.disabled=false;}
@@ -1449,6 +1457,7 @@ function bindEvents(){document.querySelectorAll('[data-tab]').forEach(btn=>btn.a
  $('btnMigrateConfig').addEventListener('click',migrateV1Config);
  $('btnRefreshConfig').addEventListener('click',loadPeriod);}
 function showAuth(){
+ penReset();
  ++incidenceRequest;incidenciasReady=false;const refresh=$('btnRefreshIncidents');if(refresh)refresh.disabled=false;
  selectedGroupPDVs.clear();pdvGroups=[];pdvGroupMembership.clear();collapsedGroups.clear();
  $('authPanel').hidden=false;$('appRoot').hidden=true;$('btnLogout').hidden=true;
@@ -1473,11 +1482,41 @@ async function initialize(){
   if(!('indexedDB'in window))throw Error('Tu navegador no tiene IndexedDB habilitado.');
   db=await openDB();dbReady=true;config=initialConfig();
   $('period').value=todayMonth();
-  bindEvents();bindCloudEvents();
+  bindEvents();bindCloudEvents();bindPenaltyEvents();
   const p=await Cloud.restore();
   if(p)await showApp(p);
   else $('authStatus').textContent='Inicia sesión con tu cuenta existente. Debes tener acceso al módulo Facturación.';
  }catch(e){$('authStatus').textContent=e.message;notify('Inicialización: '+e.message,true);console.error(e);}
 }
+
+const FP=window.FacturacionPenalidades;
+let penLoaded=null,penBusy=false,penGeneration=0,penError='',penDetailGeneration=0;
+function penReset(){++penGeneration;++penDetailGeneration;penLoaded=null;penError='';penBusy=false;if($('factPenDialog')?.open)$('factPenDialog').close();if($('factPenBody'))renderPenaltyPanel();}
+function penStatus(msg,err=false){const x=$('factPenStatus');x.textContent=msg;x.classList.toggle('is-error',err);}
+function penIsCurrent(){return penLoaded?.period===selectedPeriod()&&Cloud.admin()&&!penError;}
+function renderPenaltyPanel(){if(!$('factPenBody'))return;const current=penIsCurrent()?penLoaded:null,links=current?.links,freeze=!!links?.cerrado_en;
+ const pick=$('factPenPeriod'),prev=pick.value;pick.replaceChildren(new Option('Selecciona periodo',''),...(current?.available||[]).filter(p=>!links.periodos.includes(p)).map(p=>{const o=new Option(p+(links.ocupados?.[p]?' · vinculado a '+links.ocupados[p]:''),p);o.disabled=!!links.ocupados?.[p];return o;}));if([...pick.options].some(o=>o.value===prev&&!o.disabled))pick.value=prev;
+ pick.disabled=penBusy||freeze||!links?.autorizado;$('factPenLink').disabled=pick.disabled||!pick.value;$('factPenRefresh').disabled=penBusy||!Cloud.admin();$('factPenFreeze').disabled=penBusy||freeze||!links?.periodos.length||!links?.autorizado;$('factPenFullExport').disabled=penBusy||!current||!links?.periodos.length||!incidenciasReady||!result;
+ $('factPenLinks').innerHTML=(links?.periodos||[]).map(p=>`<span><b>${safe(p)}</b> ${freeze?'· congelado':`<button type="button" class="btn-mini" data-pen-unlink="${safe(p)}" ${penBusy?'disabled':''}>Desvincular</button>`}</span>`).join('');
+ const group=$('factPenGroup'),old=group.value;group.replaceChildren(new Option('Todas',''),...pdvGroups.map(g=>new Option(g.nombre,g.id)),new Option('Sin agrupación','__SIN_GRUPO__'));if([...group.options].some(o=>o.value===old))group.value=old;
+ if(!current){$('factPenBody').innerHTML='<tr><td colspan="10">'+safe(penError||'Consultando vínculos…')+'</td></tr>';$('factPenFoot').innerHTML='';return;}
+ if(!links.periodos.length){$('factPenBody').innerHTML='<tr><td colspan="10">Sin penalidades vinculadas. No hay descuento adicional por penalidades.</td></tr>';$('factPenFoot').innerHTML='';return;}
+ const search=M.normalizePDV($('factPenSearch').value),sel=group.value;
+ const list=FP.financialRows(result?.details||[],current.records,null,groupNameForPDV,true).filter(r=>(!search||r.pdv.includes(search))&&(!sel||(pdvGroupMembership.get(r.pdv)||'__SIN_GRUPO__')===sel));
+ const fmt=n=>money(n/100),txt=r=>!result?'Sin facturación cargada':!incidenciasReady?'Provisional':r.netFinal==null?'Sin cálculo':fmt(r.netFinal);
+ $('factPenBody').innerHTML=list.length?list.map(r=>`<tr><td><b>${safe(r.pdv)}</b><small class="pdv-group-caption">${safe(r.group)}${r.penaltyOnly?' · Solo penalidades':''}</small></td><td>${fnum(r.billingCount,0)}</td><td>${fmt(r.net)}</td><td>${fnum(r.penaltyCount,0)}</td><td>${fmt(r.original)}</td><td>${fmt(r.base)}</td><td>${fmt(r.exempt)}</td><td>${fmt(r.final)}</td><td class="amount">${txt(r)}</td><td>${r.penaltyCount||r.periods?`<button type="button" class="btn-mini" data-pen-detail="${safe(r.pdv)}">Ver detalle</button>`:''}</td></tr>`).join(''):'<tr><td colspan="10">Sin resultados.</td></tr>';
+ const sum=k=>list.reduce((n,r)=>n+(r[k]||0),0);$('factPenFoot').innerHTML=list.length?`<tr><td>TOTAL</td><td>${fnum(sum('billingCount'),0)}</td><td>${fmt(sum('net'))}</td><td>${fnum(sum('penaltyCount'),0)}</td><td>${fmt(sum('original'))}</td><td>${fmt(sum('base'))}</td><td>${fmt(sum('exempt'))}</td><td>${fmt(sum('final'))}</td><td>${!result?'Sin facturación cargada':!incidenciasReady?'Provisional':list.some(r=>r.netFinal==null)?'Sin cálculo':fmt(sum('netFinal'))}</td><td></td></tr>`:'';
+}
+async function loadPenaltyPanel(){if(!Cloud.admin())return;const period=selectedPeriod(),gen=++penGeneration;penBusy=true;penError='';penLoaded=null;penStatus('Consultando vínculos de '+period+'…');renderPenaltyPanel();try{const loaded=await FP.load(Cloud.create(),period);if(gen!==penGeneration||period!==selectedPeriod()||!Cloud.admin())return;penLoaded=loaded;penStatus(!loaded.links.autorizado?'Sin permiso de Penalidades.':loaded.links.cerrado_en?'Congelado: '+new Date(loaded.links.cerrado_en).toLocaleString('es-PE'):loaded.links.periodos.length?'Consulta dinámica · '+loaded.records.length+' liquidaciones reales':'Sin periodos vinculados.');}catch(e){if(gen===penGeneration){penError=e.message;penStatus('Penalidades: '+e.message,true);}}finally{if(gen===penGeneration){penBusy=false;renderPenaltyPanel();renderCloseStatus();}}}
+async function penChange(action,p){if(penBusy||!penIsCurrent()||!Cloud.admin())return;const period=selectedPeriod();if(action==='desvincular'&&!confirm('¿Desvincular '+p+'? No se eliminan penalidades.'))return;penBusy=true;renderPenaltyPanel();try{await FP.control(Cloud.create(),period,action,{p_penalidad:p});}catch(e){notify(e.message,true);}finally{if(period===selectedPeriod()&&Cloud.admin())await loadPenaltyPanel();}}
+async function penFreeze(){if(penBusy||!penIsCurrent()||!Cloud.admin())return;const period=selectedPeriod();if(!confirm('¿Congelar TODOS los periodos vinculados a '+period+'? Se conservarán los importes y las guías de penalidad. No se podrán editar los vínculos ni volver a congelar este periodo. Revisa antes los casos pendientes.'))return;
+ penBusy=true;renderPenaltyPanel();try{const loaded=await FP.load(Cloud.create(),period);if(!loaded.links.periodos.length||loaded.links.cerrado_en)throw Error('No hay vínculos dinámicos para congelar.');const snap=await FP.materialize(Cloud.create(),loaded,null,t=>penStatus('Congelando: '+t));if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o la sesión.');await FP.control(Cloud.create(),period,'congelar',{p_datos:snap});notify('Penalidades congeladas para '+period);}catch(e){notify('No se congeló: '+e.message,true);}finally{if(period===selectedPeriod()&&Cloud.admin())await loadPenaltyPanel();}}
+async function penShowDetail(pdv){if(!penIsCurrent()||!Cloud.admin())return;const period=selectedPeriod(),gen=++penDetailGeneration;$('factPenTitle').textContent='Penalidades · '+pdv;$('factPenDetailBody').innerHTML='';$('factPenDetailStatus').textContent='Leyendo detalle confirmado…';$('factPenDialog').showModal();try{const loaded=await FP.load(Cloud.create(),period),snap=await FP.materialize(Cloud.create(),loaded,new Set([pdv]),t=>{if(gen===penDetailGeneration)$('factPenDetailStatus').textContent=t;});if(gen!==penDetailGeneration||period!==selectedPeriod()||!Cloud.admin())return;const fmt=n=>money(n/100);$('factPenDetailBody').innerHTML=snap.registros.flatMap(r=>r.groups.map(g=>`<tr><td>${safe(r.period)}</td><td>${safe(g.type)}</td><td>${safe(g.reason)}</td><td>${g.guides}</td><td>${g.count}</td><td>${fmt(g.original)}</td><td>${fmt(g.base)}</td><td>${fmt(g.exempt)}</td><td>${fmt(g.final)}</td></tr>`)).join('')||'<tr><td colspan="9">Sin penalidades.</td></tr>';$('factPenDetailStatus').textContent='Penalidad final: '+fmt(FP.aggregate(snap.registros).final)+' · '+(snap.cerrado_en?'Congelado':'Consulta dinámica');}catch(e){if(gen===penDetailGeneration)$('factPenDetailStatus').textContent=e.message;}}
+async function penExportSnapshot(period,pdvs=null){const links=await FP.control(Cloud.create(),period);if(!links.periodos.length)return null;const loaded=await FP.load(Cloud.create(),period,links);return FP.materialize(Cloud.create(),loaded,pdvs,t=>setStatus('Penalidades: '+t));}
+function penScope(details,all=false){return all?null:new Set(details.map(r=>M.normalizePDV(r.pdv)));}
+function penAddSheets(book,snap,details,fullCounts,groupFor=groupNameForPDV,penOnly=false){if(snap?.periodos?.length)FP.sheets(book,snap,details,fullCounts,groupFor,addStyledSheet,{penOnly});return book;}
+async function penFullExport(){if(!Cloud.admin()||!incidenciasReady||periodLoading||batchExportBusy||!result)return;const period=selectedPeriod();batchExportBusy=true;$('factPenFullExport').disabled=true;try{const details=result?.details||[],summary=result?.summary||[],settings=structuredClone({...config,period,refPeriod:$('refPeriod').value}),stats=structuredClone(sourceStats||{}),snap=await penExportSnapshot(period);if(!snap)throw Error('No hay penalidades vinculadas.');if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');const book=buildExportWorkbook(summary,details,settings,stats);penAddSheets(book,snap,details,FP.counts(details));if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');await downloadStyledWorkbook(book,'LIQUIDACION_COMPLETA_'+period);}catch(e){notify(e.message,true);}finally{batchExportBusy=false;renderPenaltyPanel();}}
+function bindPenaltyEvents(){ $('factPenPeriod').addEventListener('change',()=>{$('factPenLink').disabled=penBusy||!$('factPenPeriod').value;});$('factPenLink').addEventListener('click',()=>penChange('vincular',$('factPenPeriod').value));$('factPenRefresh').addEventListener('click',loadPenaltyPanel);$('factPenFreeze').addEventListener('click',penFreeze);$('factPenLinks').addEventListener('click',e=>{const b=e.target.closest('[data-pen-unlink]');if(b)penChange('desvincular',b.dataset.penUnlink);});$('factPenBody').addEventListener('click',e=>{const b=e.target.closest('[data-pen-detail]');if(b)penShowDetail(b.dataset.penDetail);});$('factPenDialogClose').addEventListener('click',()=>{++penDetailGeneration;$('factPenDialog').close();});$('factPenSearch').addEventListener('input',renderPenaltyPanel);$('factPenGroup').addEventListener('change',renderPenaltyPanel);$('factPenFullExport').addEventListener('click',penFullExport);}
+
 window.addEventListener('DOMContentLoaded',initialize);
 })();

@@ -8,12 +8,14 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script defer src="incidencias-core.js?v=20261201-calendario-v35"></script>
-<script defer src="motor-facturacion.js?v=20261208-simulacion-v38"></script>
+<script defer src="motor-facturacion.js?v=20261213-pen-v40"></script>
 <script defer src="facturacion-cloud.js?v=20261201-calendario-v35"></script>
 <script defer src="facturacion-borradores-cloud.js"></script>
 <script defer src="facturacion-i18n.js?v=20261201-calendario-v35"></script>
 <script defer src="facturacion-tarifas-masivas.js"></script>
-<script defer src="facturacion.js?v=20261208-simulacion-v38"></script>
+<script defer src="penalidades-exportacion-grupos.js?v=20261213-pen-v40"></script>
+<script defer src="facturacion-penalidades.js?v=20261213-pen-v40"></script>
+<script defer src="facturacion.js?v=20261213-pen-v40"></script>
 <style>
 .summary-data-table th.inc-summary-head{min-width:104px;background:#e4eef8;color:#254a72}
 .summary-data-table th:nth-child(24){min-width:104px}
@@ -25,7 +27,7 @@
 .pdv-summary-table td.inc-money.diff-positive{color:#167344;font-weight:600}
 </style>
 </head><body>
-<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V3.8 · simulación sin incidencias y compensación separada</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
+<header class="topbar"><div class="brand"><span class="logo">F</span><div><h1>Facturación <span>PDV</span></h1><small>Tarifas, tiempos y liquidaciones · V4.0 · penalidades vinculadas y liquidación</small></div></div><div class="header-actions"><label class="language-field"><span>Idioma</span><select id="factLang" aria-label="Idioma de la interfaz"><option value="es">Español</option><option value="en">English</option><option value="zh">简体中文</option></select></label><span class="environment" id="sessionLabel">SUPABASE AUTH · SIN SESIÓN</span><button id="btnLogout" type="button" class="quiet" hidden>Salir</button><a href="gestion-v2.html" class="button ghost" title="Regresar a Gestión de Guías si están en el mismo directorio">Gestión de Guías</a></div></header>
 <section id="authPanel" class="auth-layout">
  <form id="authForm" class="panel auth-card">
   <h2>Iniciar sesión</h2><p>Utiliza el mismo usuario y contraseña que en Gestión de Guías.</p>
@@ -96,6 +98,18 @@
   <div class="table-wrap pdv-summary-table-wrap"><table class="pdv-summary-table"><thead><tr><th class="pdv-group-select-col"><input id="pdvGroupSelectAll" type="checkbox" aria-label="Seleccionar todos los PDV filtrados" title="Seleccionar todos los PDV del filtro actual"></th><th>PDV / Agrupación</th><th>Distritos</th><th>Guías</th><th>Promedio logrado</th><th>Filas con OK</th><th>Sin cálculo</th><th>Bruto</th><th>Descuentos</th><th id="pdvSimHeading" title="Escenario base sin horas de incidencia">Neto simulación 48 h sin incidencias</th><th id="pdvDiffHeading" title="Neto sin incidencia menos neto simulado: beneficio por umbral">Diferencia vs 48 h (sin incidencias)</th><th class="inc-summary-head" title="Guías con horas de incidencia reconocidas">Guías afectadas</th><th class="inc-summary-head">Neto sin incidencia</th><th class="inc-summary-head">Compensación</th><th title="Neto calculado con el umbral ajustado por guía">Neto final</th><th>Acción</th></tr></thead><tbody id="pdvSummaryBody"><tr><td colspan="16" class="empty">Carga el Excel para comenzar.</td></tr></tbody><tfoot id="pdvSummaryFoot"></tfoot></table></div>
   <p class="pdv-summary-note">Los importes consideran todas las guías de cada PDV dentro del filtro actual. El promedio se pondera por cantidad de guías. «Distritos» representa coberturas PDV-distrito. Neto sin incidencia + compensación = neto final; los subtotales de agrupación no duplican las guías.</p>
 </details>
+<details class="pdv-summary-panel" id="factPenaltyPanel" open data-admin-only>
+ <summary><strong>Penalidades vinculadas · Liquidación por PDV</strong><span class="pdv-summary-description">Importes del periodo completo por PDV (no por distrito)</span></summary>
+ <div class="fact-export-toolbar" style="flex-wrap:wrap">
+ <label class="field"><span>Periodo de penalidades</span><select id="factPenPeriod"><option value="">Consultar periodos</option></select></label>
+ <button type="button" class="primary" id="factPenLink" disabled>Vincular periodo</button><button type="button" class="quiet" id="factPenRefresh">Actualizar penalidades</button><button type="button" class="quiet" id="factPenFreeze" disabled>Congelar penalidades</button>
+ <span id="factPenStatus" role="status" aria-live="polite"></span>
+ </div><div id="factPenLinks" style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0"></div>
+ <div class="fact-export-toolbar"><label class="field"><span>Buscar PDV</span><input id="factPenSearch" placeholder="Ej. ANC-05"></label><label class="field"><span>Agrupación</span><select id="factPenGroup"><option value="">Todas</option></select></label><button class="quiet" type="button" id="factPenFullExport">Excel liquidación completa</button></div>
+ <div class="table-wrap"><table class="pdv-summary-table"><thead><tr><th>PDV / Agrupación</th><th>Guías facturadas</th><th>Neto facturación</th><th>Filas penalidad</th><th>Penalidad inicial</th><th>Base ajustada</th><th>Exonerado</th><th>Penalidad final</th><th>Neto a liquidar</th><th>Detalle</th></tr></thead><tbody id="factPenBody"><tr><td colspan="10">Consulta los periodos de Penalidades.</td></tr></tbody><tfoot id="factPenFoot"></tfoot></table></div>
+ <p class="pdv-summary-note">Vínculos compartidos en Supabase. Un periodo de Penalidades solo puede descontarse en una Facturación. Se excluyen simulaciones. Las penalidades se descuentan por PDV y periodo, nunca por distrito ni por guía de facturación. Se muestran también PDV sin facturación. Congelar conserva la copia y no permite desvincular posteriormente. Los filtros de esta sección solo afectan su vista.</p>
+</details>
+<dialog id="factPenDialog" style="width:min(1100px,95vw);max-height:88vh"><div class="section-heading"><h2 id="factPenTitle">Detalle de penalidades</h2><button type="button" class="quiet" id="factPenDialogClose">Cerrar</button></div><p id="factPenDetailStatus" role="status"></p><div class="table-wrap" style="max-height:60vh;overflow:auto"><table><thead><tr><th>Periodo</th><th>Penalidad</th><th>Motivo</th><th>Guías únicas</th><th>Filas</th><th>Monto inicial</th><th>Base ajustada</th><th>Exonerado</th><th>Monto final</th></tr></thead><tbody id="factPenDetailBody"></tbody></table></div><p>Los importes de ajuste y conciliación no corresponden a guías. Una guía puede tener más de una penalidad.</p></dialog>
 <div id="summaryTableShell" class="summary-table-shell">
  <div class="summary-selection-toolbar" role="group" aria-label="Selección y configuración masiva">
    <strong id="summarySelectionCount" aria-live="polite">0 filas seleccionadas</strong>

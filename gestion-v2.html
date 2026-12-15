@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es" data-app-build="20261202-V18-21-FECHA-TRACK-BREAK"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261211-cola-punto-real-v1824"></script>
+<script src="./bridge.js?v=20261214-admin-password-v1825"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
@@ -715,7 +715,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.19 <span class="build-stamp" id="buildStamp">Edición 20261211-V18-24-COLA-PUNTO-REAL</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.19 <span class="build-stamp" id="buildStamp">Edición 20261214-V18-25-CONTRASENAS</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -4414,10 +4414,20 @@ function toggleCargaOperativa(){
    <div class="v16-module-permission-editor-head"><div><strong>Permisos del usuario: <span id="v16ModulePermUsername"></span></strong><small>Los cambios se aplican al iniciar sesión o actualizar su página.</small></div><div><button id="v16SaveModulePerms" type="button" class="success">Guardar permisos</button> <button id="v16CancelModulePerms" type="button" class="secondary">Cerrar editor</button></div></div>
    <div id="v16ModulePermissionsEditor" class="v16-module-permission-matrix"></div>
   </section>
+  <section id="v16PasswordEditor" class="v16-module-permissions hidden" style="padding:14px;margin:12px 0">
+   <div class="v16-module-permission-editor-head"><div><strong>Cambiar contraseña: <span id="v16PasswordUsername"></span></strong><small>No se modifica el rol, alcance ni permisos del usuario.</small></div></div>
+   <form id="v16PasswordForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px">
+     <label>Nueva contraseña<input id="v16ResetPassword" type="password" minlength="10" maxlength="72" required autocomplete="new-password" style="display:block;width:100%"></label>
+     <label>Confirmar nueva contraseña<input id="v16ResetPasswordConfirm" type="password" minlength="10" maxlength="72" required autocomplete="new-password" style="display:block;width:100%"></label>
+     <div style="grid-column:1/-1"><label><input id="v16ShowResetPassword" type="checkbox"> Mostrar contraseña</label><small style="display:block">Mínimo 10 caracteres, máximo 72 bytes. No se requiere la contraseña anterior. Usa una contraseña única y compártela por un canal seguro.</small></div>
+     <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap"><button id="v16SavePassword" class="success" type="submit">Guardar contraseña</button><button id="v16CancelPassword" class="secondary" type="button">Cancelar</button></div>
+     <p id="v16PasswordStatus" role="status" aria-live="polite" style="grid-column:1/-1;margin:0;color:#1e3a5f"></p>
+   </form>
+  </section>
   <p id="v16UsersStatus" role="status" aria-live="polite" style="white-space:pre-wrap;color:#1e3a5f"></p>
   <hr><h4>Usuarios registrados</h4>
   <form id="v16UsersSearchForm" style="display:flex;gap:8px;margin:12px 0"><input id="v16UsersSearch" aria-label="Buscar usuario" placeholder="Buscar usuario" maxlength="64"><button type="submit" class="secondary">Buscar / actualizar</button></form>
-  <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Usuario</th><th>Rol</th><th>Alcance</th><th>Estado</th><th>Módulos</th></tr></thead><tbody id="v16UsersRows"></tbody></table></div>
+  <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Usuario</th><th>Rol</th><th>Alcance</th><th>Estado</th><th>Módulos</th><th>Contraseña</th></tr></thead><tbody id="v16UsersRows"></tbody></table></div>
   <div style="display:flex;gap:12px;align-items:center;margin-top:12px"><button id="v16UsersPrev" class="secondary" type="button">Anterior</button><span id="v16UsersPage"></span><button id="v16UsersNext" class="secondary" type="button">Siguiente</button></div>
  </div>
 </div>

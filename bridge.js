@@ -211,7 +211,7 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
   ye=wt(C,"Tipo de operaci\xF3n m\xE1s reciente");let gr=Tp(ye,Ft,wt(C,"Duraci\xF3n del tiempo de espera"));ae=gr.categoria,H=gr.tipo,Q=gr.detalle;let na=A[fe(V)]||{};ie=Re(C),re=wt(na,"Empleado de entrega"),Ce=wt(C,"\xDAltimo tiempo de funcionamiento")}if(!ae)return;let _e=ma(ie),Oe=ve(y,V),He=A[fe(V)]||{};if(Oe.dpto=wt(He,"Provincia de destino"),Oe.prov=wt(He,"Ciudad de Destino"),Oe.dsto=wt(He,"Colonia de destino"),Oe.tiempoEntradaExportacion=xe(wt(He,"Tiempo de entrada")),Oe.fechaEscaneoExportacion=xe(wt(He,"Tiempo del escaneo m\xE1s reciente")),Oe.tipoEscaneoExportacion=wt(He,"Tipo de escaneo m\xE1s reciente"),Oe.ultimoEstadoExportacion=wt(He,"\xDAltimo estado")||wt(He,"Estado m\xE1s reciente")||wt(He,"\xDAltimo estado de la gu\xEDa")||wt(He,"Estado actual"),T){let Ft=fe(wt(C,"Ha sido Devuelto \u8F6C\u9000\u4EF6\u6807")),gr=/未退件|NO DEVUELTO/.test(Ft)?"NO":/已退件|POR DEVOLVER/.test(Ft)?"POR":"";Oe.colaV2||(Oe.colaV2=[]),Oe.colaV2.push({pdv:_e.pdv,devolucion:gr,es120:/120|168/.test(H),fechaEntradaCola:xe(wt(C,"Tiempo de Entrada 录入时间"))})}!T&&guardarFechaTrackBreakV2(Oe,_e.pdv,xe(Ce),ye,me),te(Oe,_e.pdv,ae),Qe(Oe,(T?"COLA LARGA":"BRECHA")+`
 `+H+(Q?`
 `+Q:"")),Ve(Oe,Object.assign({},_e,{ultimaOperacion:xe(Ce),tipoEscaneoReciente:ye,repartidor:re}),T?"COLA LARGA":"BRECHA");let et=ma(Oe.pdv);Object.assign(Oe,et)})}function af(){let y=an("CONSULTA EXCEL");return!y||y.getLastRow()<2?[]:y.getRange(2,1,y.getLastRow()-1,1).getValues().map(function(w){return JSON.parse(w[0])})}function vo(y){if(y==null)return null;if(!Array.isArray(y)||!y.length)throw new Error("Seleccione al menos una regi\xF3n.");return y.map(function(w){return fe(w)||"SIN REGI\xD3N"})}function xo(y,w){return!w||w.indexOf(fe(y.region)||"SIN REGI\xD3N")>=0}function o4(y,w){let T=U(y,["ADMINISTRADOR","ENCARGADO","PDV"]);if(!ci())throw new Error("El administrador debe cargar PDV_LISTA antes de consultar.");if(!Array.isArray(w)||w.length>d)throw new Error("Cantidad de puntos no v\xE1lida.");let A=[];return w.forEach(function(C){let V=ma(String(C));!V.pdvSinResolver&&O(T,V)&&A.push({punto:String(C),region:fe(V.region)||"SIN REGI\xD3N"})}),A}function c4(y,w){let T=U(y,["ADMINISTRADOR","ENCARGADO","PDV"]),A=vo(w);return{registros:af().filter(function(C){let V=ma(C.ultimoPunto);return!V.pdvSinResolver&&O(T,V)&&xo(V,A)}).map(function(C){return Object.assign({},C,ma(C.ultimoPunto))})}}function l4(y,w){let T=U(y,["ADMINISTRADOR","ENCARGADO","PDV"]);w=w||{};let A=w.guardar===!0,C=vo(w.regiones);if(A&&T.rol==="PDV")throw new Error("El PDV solo puede realizar consultas temporales.");if(!ci())throw new Error("El administrador debe cargar PDV_LISTA antes de consultar.");if(!Array.isArray(w.registros)||!w.registros.length||w.registros.length>d)throw new Error("Cantidad de registros no v\xE1lida.");let V=["guia","siguienteParada","ultimoPunto","tipoOperacion","escaner","ultimoProblema","tipoEspera","duracionEspera","empleadoEntrega","dpto","prov","dsto","fechaEscaneoExportacion","tipoEscaneoExportacion","ultimaRazonProblema","horaRegistroProblema"],H=new Date().toISOString(),Q={},ae=String(w.archivo||"").slice(0,500),ie=0;w.registros.forEach(function(ye){let re=ma(ye.ultimoPunto);if(re.pdvSinResolver||!O(T,re)||!xo(re,C)){ie++;return}let _e={};if(V.forEach(function(He){_e[He]=String(ye[He]==null?"":ye[He]).slice(0,2e3)}),!_e.guia.trim())return;let Oe=new Date(ye.fechaUltimaActualizacion||"");_e.fechaUltimaActualizacion=isNaN(Oe.getTime())?null:Oe.toISOString(),_e.plazo=_e.fechaUltimaActualizacion?new Date(Oe.getTime()+48*36e5).toISOString():null,Object.assign(_e,re,{cargadoPor:T.usuario,cargadoEn:H,archivo:ae}),Q[fe(_e.guia)]=_e});let Ce=Object.keys(Q).map(function(ye){return Q[ye]});if(!Ce.length)throw new Error("No hay gu\xEDas con un PDV reconocido y autorizado para su usuario. No se reemplaz\xF3 la consulta guardada.");if(A){let ye=LockService.getScriptLock();ye.waitLock(3e4);try{let re=af(),Oe=re.filter(function(gr){let na=ma(gr.ultimoPunto);return!O(T,na)||!xo(na,C)}).concat(Ce);if(Oe.length>d)throw new Error("La consulta compartida supera el l\xEDmite de registros.");let He=K(),et=He.getSheetByName("CONSULTA EXCEL")||He.insertSheet("CONSULTA EXCEL"),Ft=[["REGISTRO JSON"]].concat(Oe.map(function(gr){return[JSON.stringify(gr)]}));et.getMaxRows()<Ft.length&&et.insertRowsAfter(et.getMaxRows(),Ft.length-et.getMaxRows());try{et.getRange(1,1,Ft.length,1).setValues(Ft),et.getLastRow()>Ft.length&&et.getRange(Ft.length+1,1,et.getLastRow()-Ft.length,1).clearContent(),SpreadsheetApp.flush()}catch(gr){throw et.getRange(1,1,Math.max(Ft.length,re.length+1),1).clearContent(),et.getRange(1,1,re.length+1,1).setValues([["REGISTRO JSON"]].concat(re.map(function(na){return[JSON.stringify(na)]}))),gr}}finally{ye.releaseLock()}}return{registros:Ce,guardado:A,omitidas:ie}}function nf(){if(Ct._despachos)return Ct._despachos;let y={};return mo("DESPACHOS AYER").forEach(function(w){let T=ma(wt(w,"NOMBRE SIMPLE"));if(T.pdvSinResolver)return;let A=Number(wt(w,"DESPACHOS AYER").replace(",","."));!isFinite(A)||A<0||(y[T.pdv]=(y[T.pdv]||0)+A)}),Ct._despachos=y}function bp(){let y=PropertiesService.getScriptProperties().getProperty("GUARDADO_FUENTES_V16");try{return y?JSON.parse(y):null}catch{return null}}function sf(y){let w={id:Utilities.getUuid(),fecha:Utilities.formatDate(new Date,Session.getScriptTimeZone(),"dd/MM/yyyy HH:mm:ss"),usuario:y};return PropertiesService.getScriptProperties().setProperty("GUARDADO_FUENTES_V16",JSON.stringify(w)),w}function f4(y){let w=U(y,["ADMINISTRADOR"]),T=LockService.getScriptLock();T.waitLock(3e4);try{SpreadsheetApp.flush(),Ct={};let A=bt();if(!A.brecha.filas&&!A.colaLarga.filas)throw new Error("No hay Track Break ni Cola Larga guardados en Gesti\xF3n. Seleccione y guarde sus archivos primero.");let C=nn();M(C);let V=sf(w.usuario);return{ok:!0,estadoFuentes:A,ultimoGuardado:V}}finally{T.releaseLock()}}function Rp(y){return["LLEGADA A PDV DESTINO","LLEGADA AL PDV DESTINO","ESCANEO DE DEVOLUCION","REGISTRO DE DEVOLUCION"].indexOf(fe(y))>=0}function an(y){let w=t[y];return w?{getLastRow:()=>w.length,getDataRange:()=>({getDisplayValues:()=>w.map(T=>T.map(A=>String(A??"")))})}:null}function Cp(){return r}function nn(){return Be()}return{setSources(y){t=y,Ct={}},setComments(y){r=y},process:nn,summary:(y,w={},T={rol:"ADMINISTRADOR"})=>xt(y,w,T),validate:(y,w)=>vt(y,gt(w)),regions:(y,w)=>w.slice(1).map((T,A)=>({indice:A+1,region:fe(pe(y,T,w[0]).region)||"SIN REGI\xD3N"})),filterRegions:rt,resolve:ma,norm:fe,pdvKey:_t,catalog(){let y=tf(),w=nf(),T=[];return Object.values(y.exactos).forEach(A=>{if(A.length===1){let C=A[0];T.push({...C,aliases:Object.keys(y.alternos).filter(V=>y.alternos[V].length===1&&y.alternos[V][0].pdv===C.pdv),despachos:w[C.pdv]||0})}}),T}}}function _p(client){
-  let profile=null,catalog=[],offset=0,busy=false,requestSeq=0,total=0,targetUsername="",scopeTargetUsername="";
+  let profile=null,catalog=[],offset=0,busy=false,requestSeq=0,total=0,targetUsername="",scopeTargetUsername="",passwordTarget="";
   const usersByName=new Map();
   const byId=id=>document.getElementById(id);
   const isAdmin=()=>Boolean(profile?.activo&&profile.rol==="ADMINISTRADOR");
@@ -259,7 +259,7 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
     if(byId("v16NewPassword"))byId("v16NewPassword").value="";
     if(byId("v16ModulePermEditor"))byId("v16ModulePermEditor").classList.add("hidden");
     if(byId("v16ScopeEditor"))byId("v16ScopeEditor").classList.add("hidden");
-    targetUsername="";scopeTargetUsername="";
+    targetUsername="";scopeTargetUsername="";closePasswordEditor();
   }
   function updateScopeOptions(){
     const role=byId("v16NewRole").value,isAdmin=role==="ADMINISTRADOR",isPdv=role==="PDV";
@@ -281,7 +281,8 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
     [...options].sort((a,b)=>a.localeCompare(b,"es")).forEach(value=>{const option=new Option(value,value);option.selected=chosen.has(value);select.add(option);});
   }
   function openUserScope(username){
-    if(!isAdmin())return;
+    if(!isAdmin()||busy)return;
+    closePasswordEditor();
     const user=usersByName.get(String(username||"").toUpperCase());
     if(!user||user.rol==="ADMINISTRADOR")return;
     scopeTargetUsername=user.usuario;
@@ -316,6 +317,46 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
     }catch(error){setStatus("No se pudo guardar el alcance. Si aparece que no encuentra la función, ejecuta una vez el SQL de edición de alcance incluido en el ZIP. Detalle: "+(error?.message||String(error)));}
     finally{busy=false;byId("v16SaveUserScope").disabled=false;}
   }
+  function closePasswordEditor(){
+    passwordTarget="";
+    const editor=byId("v16PasswordEditor");if(!editor)return;
+    editor.classList.add("hidden");
+    for(const id of ["v16ResetPassword","v16ResetPasswordConfirm"]){const el=byId(id);el.value="";el.type="password";}
+    byId("v16ShowResetPassword").checked=false;
+    byId("v16PasswordStatus").textContent="";
+  }
+  function openPasswordEditor(username){
+    if(!isAdmin()||busy||!byId("v16PasswordEditor"))return;
+    const user=usersByName.get(String(username||"").toUpperCase());if(!user)return;
+    closePasswordEditor();
+    targetUsername="";scopeTargetUsername="";
+    byId("v16ScopeEditor").classList.add("hidden");byId("v16ModulePermEditor").classList.add("hidden");
+    passwordTarget=user.usuario;byId("v16PasswordUsername").textContent=user.usuario+" · "+user.rol;
+    byId("v16PasswordEditor").classList.remove("hidden");
+    byId("v16PasswordEditor").scrollIntoView({block:"nearest"});byId("v16ResetPassword").focus();
+  }
+  async function changeUserPassword(event){
+    event.preventDefault();if(!isAdmin()||!passwordTarget||busy)return;
+    const status=byId("v16PasswordStatus"),input=byId("v16ResetPassword"),confirmInput=byId("v16ResetPasswordConfirm");
+    const target=passwordTarget,actor=profile.user_id;
+    let password=input.value;
+    if(Array.from(password).length<10||new TextEncoder().encode(password).length>72||!password.trim()){status.textContent="La contraseña debe tener al menos 10 caracteres y un máximo de 72 bytes.";return;}
+    if(password!==confirmInput.value){status.textContent="Las contraseñas no coinciden.";return;}
+    if(!window.confirm("¿Cambiar la contraseña de "+target+"? La anterior dejará de servir para iniciar sesión."))return;
+    busy=true;byId("v16SavePassword").disabled=true;byId("v16CancelPassword").disabled=true;status.textContent="Actualizando contraseña…";
+    input.value="";confirmInput.value="";input.type=confirmInput.type="password";byId("v16ShowResetPassword").checked=false;
+    try{
+      const body={usuario:target,password};
+      let result;
+      try{result=await client.functions.invoke("v16-admin-password",{body});}finally{body.password="";password="";}
+      const {data,error}=result;
+      if(!isAdmin()||profile.user_id!==actor)return;
+      if(error){let message="No se confirmó el cambio. Verifica la sesión, la instalación y el acceso del usuario antes de reintentar.";try{const response=await error.context?.json();if(typeof response?.error==="string")message=response.error;}catch{}status.textContent=message;return;}
+      if(!data?.ok){status.textContent="No se recibió confirmación. Verifica el acceso del usuario antes de reintentar.";return;}
+      closePasswordEditor();setStatus("Contraseña de "+target+" actualizada correctamente."+(data.audit_warning?" Aviso: no se pudo registrar el resultado de auditoría; existe un registro de intento.":""));
+    }catch{if(isAdmin()&&profile.user_id===actor)status.textContent="No se confirmó el cambio. Verifica el acceso del usuario antes de reintentar.";}
+    finally{password="";input.value="";confirmInput.value="";busy=false;byId("v16SavePassword").disabled=false;byId("v16CancelPassword").disabled=false;}
+  }
   async function listUsers(){
     if(!isAdmin())return;
     const seq=++requestSeq;byId("v16UsersPrev").disabled=true;byId("v16UsersNext").disabled=true;
@@ -332,13 +373,15 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
       if(user.rol!=="ADMINISTRADOR"){const scopeButton=document.createElement("button");scopeButton.type="button";scopeButton.className="secondary";scopeButton.textContent="Editar alcance";scopeButton.title="Editar alcance de "+user.usuario;scopeButton.dataset.scopeUser=user.usuario;scopeButton.style.cssText="font-size:11px;padding:4px 8px;margin:4px 0 4px 8px;white-space:nowrap";scopeCell.append(scopeButton);}
       row.append(scopeCell);
       const stateCell=document.createElement("td");stateCell.textContent=user.activo?"Activo":"Inactivo";row.append(stateCell);
-      const moduleCell=document.createElement("td"),button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Configurar";button.dataset.moduleUser=user.usuario;moduleCell.append(button);row.append(moduleCell);rows.append(row);
+      const moduleCell=document.createElement("td"),button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="Configurar";button.dataset.moduleUser=user.usuario;moduleCell.append(button);row.append(moduleCell);
+      if(byId("v16PasswordEditor")){const passwordCell=document.createElement("td"),passwordButton=document.createElement("button");passwordButton.type="button";passwordButton.className="secondary";passwordButton.textContent="Cambiar contraseña";passwordButton.dataset.passwordUser=user.usuario;passwordButton.style.cssText="font-size:11px;padding:4px 8px;white-space:nowrap";passwordCell.append(passwordButton);row.append(passwordCell);}rows.append(row);
     }
     byId("v16UsersPage").textContent=total?`${offset+1}–${offset+(data?.usuarios||[]).length} de ${total}`:"No hay usuarios";
     byId("v16UsersPrev").disabled=offset===0;byId("v16UsersNext").disabled=offset+100>=total;
   }
   async function openUserPermissions(username){
-    if(!isAdmin())return;
+    if(!isAdmin()||busy)return;
+    closePasswordEditor();
     byId("v16ScopeEditor").classList.add("hidden");scopeTargetUsername="";
     targetUsername=String(username||"");if(!targetUsername)return;
     byId("v16ModulePermUsername").textContent=targetUsername;
@@ -397,7 +440,10 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
     byId("v16NewUserForm").addEventListener("submit",createUser);
     byId("v16UsersSearchForm").addEventListener("submit",event=>{event.preventDefault();offset=0;listUsers();});
     byId("v16UsersPrev").addEventListener("click",()=>{offset=Math.max(0,offset-100);listUsers();});byId("v16UsersNext").addEventListener("click",()=>{offset+=100;listUsers();});
-    byId("v16UsersRows").addEventListener("click",event=>{const scopeButton=event.target.closest("[data-scope-user]");if(scopeButton){openUserScope(scopeButton.dataset.scopeUser);return;}const button=event.target.closest("[data-module-user]");if(button)openUserPermissions(button.dataset.moduleUser);});
+    byId("v16UsersRows").addEventListener("click",event=>{const passwordButton=event.target.closest("[data-password-user]");if(passwordButton){openPasswordEditor(passwordButton.dataset.passwordUser);return;}const scopeButton=event.target.closest("[data-scope-user]");if(scopeButton){openUserScope(scopeButton.dataset.scopeUser);return;}const button=event.target.closest("[data-module-user]");if(button)openUserPermissions(button.dataset.moduleUser);});
+    byId("v16PasswordForm")?.addEventListener("submit",changeUserPassword);
+    byId("v16CancelPassword")?.addEventListener("click",()=>{if(!busy)closePasswordEditor();});
+    byId("v16ShowResetPassword")?.addEventListener("change",event=>{for(const id of ["v16ResetPassword","v16ResetPasswordConfirm"])byId(id).type=event.target.checked?"text":"password";});
     byId("v16SaveUserScope").addEventListener("click",saveUserScope);
     byId("v16CancelUserScope").addEventListener("click",()=>{byId("v16ScopeEditor").classList.add("hidden");scopeTargetUsername="";});
     byId("v16SaveModulePerms").addEventListener("click",saveUserPermissions);

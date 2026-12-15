@@ -1519,8 +1519,8 @@ function penAddSheets(book,snap,details,fullCounts,groupFor=groupNameForPDV,penO
 async function penFullExport(){if(!Cloud.admin()||!incidenciasReady||periodLoading||batchExportBusy||!result)return;const period=selectedPeriod();batchExportBusy=true;$('factPenFullExport').disabled=true;try{const details=result?.details||[],summary=result?.summary||[],settings=structuredClone({...config,period,refPeriod:$('refPeriod').value}),stats=structuredClone(sourceStats||{}),snap=await penExportSnapshot(period);if(!snap)throw Error('No hay penalidades vinculadas.');if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');const book=buildExportWorkbook(summary,details,settings,stats);penAddSheets(book,snap,details,FP.counts(details));if(period!==selectedPeriod()||!Cloud.admin())throw Error('Cambió el periodo o sesión.');await downloadStyledWorkbook(book,'LIQUIDACION_COMPLETA_'+period);}catch(e){notify(e.message,true);}finally{batchExportBusy=false;renderPenaltyPanel();}}
 function bindPenaltyEvents(){ $('factPenPeriod').addEventListener('change',()=>{$('factPenLink').disabled=penBusy||!$('factPenPeriod').value;});$('factPenLink').addEventListener('click',()=>penChange('vincular',$('factPenPeriod').value));$('factPenRefresh').addEventListener('click',loadPenaltyPanel);$('factPenFreeze').addEventListener('click',penFreeze);$('factPenLinks').addEventListener('click',e=>{const b=e.target.closest('[data-pen-unlink]');if(b)penChange('desvincular',b.dataset.penUnlink);});$('factPenBody').addEventListener('click',e=>{const b=e.target.closest('[data-pen-detail]');if(b)penShowDetail(b.dataset.penDetail);});$('factPenDialogClose').addEventListener('click',()=>{++penDetailGeneration;$('factPenDialog').close();});$('factPenSearch').addEventListener('input',renderPenaltyPanel);$('factPenGroup').addEventListener('change',renderPenaltyPanel);$('factPenFullExport').addEventListener('click',penFullExport);}
 
-let rpGeneration=0,rpModel=null,rpBlob=null,rpPeriod='',rpSession='',rpSource=null,rpIncReady=false;
-function resetResumenPDV(){++rpGeneration;rpModel=null;rpBlob=null;if($('rpDialog')?.open)$('rpDialog').close();}
+let rpGeneration=0,rpImageGeneration=0,rpModel=null,rpView=null,rpBlob=null,rpPeriod='',rpSession='',rpSource=null,rpIncReady=false;
+function resetResumenPDV(){++rpGeneration;rpModel=null;rpView=null;rpBlob=null;if($('rpDialog')?.open)$('rpDialog').close();}
 function rpButtons(enabled){$('rpDownload').disabled=!enabled;$('rpCopy').disabled=!enabled;}
 async function openResumenPDV(pdv,groupId){
  if(!Cloud.admin()||!result||periodLoading||!config)return notify('Carga y calcula el periodo antes de consultar el resumen.',true);
@@ -1528,20 +1528,26 @@ async function openResumenPDV(pdv,groupId){
  const title=group?pdvGroups.find(g=>g.id===groupId)?.nombre:pdv;if(!title)return;
  const members=new Set(group?[...pdvGroupMembership].filter(([,id])=>id===groupId).map(([p])=>M.normalizePDV(p)):[M.normalizePDV(pdv)]);
  const details=source.details.filter(r=>members.has(M.normalizePDV(r.pdv)));
- const gen=++rpGeneration;rpModel=null;rpBlob=null;rpPeriod=period;rpSession=session;rpSource=source;rpIncReady=incReady;$('rpReport').innerHTML='';rpButtons(false);$('rpStatus').textContent='Consultando penalidades vinculadas…';if(!$('rpDialog').open)$('rpDialog').showModal();
+ const gen=++rpGeneration;rpModel=null;rpView=null;rpBlob=null;rpPeriod=period;rpSession=session;rpSource=source;rpIncReady=incReady;$('rpReport').innerHTML='';rpButtons(false);$('rpStatus').textContent='Consultando penalidades vinculadas…';if(!$('rpDialog').open)$('rpDialog').showModal();
  const valid=()=>gen===rpGeneration&&$('rpDialog').open&&period===selectedPeriod()&&session===Cloud.user()?.id&&Cloud.admin()&&source===result&&incReady===incidenciasReady;
  try{const loaded=await FP.load(Cloud.create(),period);if(!valid())throw Error('Cambió el periodo o cálculo. Vuelve a abrir el resumen.');
  const snap=loaded.links.periodos.length?await FP.materialize(Cloud.create(),loaded,members,t=>{if(valid())$('rpStatus').textContent=t;}):{periodo:period,periodos:[],registros:[]};
  if(!valid())throw Error('Cambió el periodo o cálculo. Vuelve a abrir el resumen.');
- rpModel=window.FacturacionResumenPDV.build({title,period,details,snapshot:snap,rule,group,area:group?'':groupNameForPDV(pdv)==='SIN GRUPO'?'':groupNameForPDV(pdv),members:[...members],incidenciasReady:incReady});$('rpReport').innerHTML=window.FacturacionResumenPDV.html(rpModel);$('rpStatus').textContent='';
- // Preparar el PNG antes del clic para conservar la activación de portapapeles.
- rpBlob=await window.FacturacionResumenPDV.png(rpModel);if(!valid()){rpBlob=null;throw Error('Cambió el periodo o cálculo. Vuelve a abrir el resumen.');}rpButtons(true);
+ rpModel=window.FacturacionResumenPDV.build({title,period,details,snapshot:snap,rule,group,area:group?'':groupNameForPDV(pdv)==='SIN GRUPO'?'':groupNameForPDV(pdv),members:[...members],incidenciasReady:incReady});await rpRenderLanguage();
  }catch(e){if(gen===rpGeneration){rpButtons(false);$('rpStatus').textContent=e.message;}}
 }
-function bindResumenPDV(){const d=$('rpDialog');$('rpClose').addEventListener('click',resetResumenPDV);d.addEventListener('close',()=>{++rpGeneration;rpModel=null;rpBlob=null;rpButtons(false);});
- const ready=()=>rpBlob&&rpModel&&Cloud.admin()&&rpPeriod===selectedPeriod()&&rpSession===Cloud.user()?.id&&rpSource===result&&rpIncReady===incidenciasReady;
- $('rpDownload').addEventListener('click',()=>{if(!ready())return;const u=URL.createObjectURL(rpBlob),a=document.createElement('a');a.href=u;a.download=rpModel.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);$('rpStatus').textContent='Imagen PNG generada.';});
- $('rpCopy').addEventListener('click',async()=>{if(!ready())return;try{if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('Portapapeles no disponible.');await navigator.clipboard.write([new ClipboardItem({'image/png':rpBlob})]);$('rpStatus').textContent='Imagen copiada.';}catch(e){$('rpStatus').textContent='No se pudo copiar. Usa Generar imagen para descargar el PNG.';}});
+function rpValid(){return $('rpDialog').open&&Cloud.admin()&&rpPeriod===selectedPeriod()&&rpSession===Cloud.user()?.id&&rpSource===result&&rpIncReady===incidenciasReady;}
+function rpStatus(text){$('rpStatus').textContent=text;window.FacturacionI18n?.translateUi($('rpStatus'));}
+async function rpRenderLanguage(){
+ if(!rpModel||!rpValid())return;const gen=rpGeneration,img=++rpImageGeneration,lang=window.FacturacionI18n?.getLanguage()||'es',R=window.FacturacionResumenPDV;
+ rpBlob=null;rpButtons(false);rpView=R.localize(rpModel,lang);const view=rpView;$('rpReport').innerHTML=R.html(view);rpStatus('Preparando imagen…');
+ const valid=()=>gen===rpGeneration&&img===rpImageGeneration&&rpValid()&&rpView===view;
+ try{if(document.fonts?.ready)await document.fonts.ready;if(!valid())return;const blob=await R.png(view);if(!valid())return;rpBlob=blob;rpStatus('');rpButtons(true);}catch(e){if(valid()){rpButtons(false);rpStatus(e.message);}}
+}
+function bindResumenPDV(){const d=$('rpDialog');window.addEventListener('facturacion-languagechange',()=>{if(d.open&&rpModel)void rpRenderLanguage();});$('rpClose').addEventListener('click',resetResumenPDV);d.addEventListener('close',()=>{++rpGeneration;rpModel=null;rpView=null;rpBlob=null;rpButtons(false);});
+ const ready=()=>rpBlob&&rpModel&&rpView&&rpView.lang===(window.FacturacionI18n?.getLanguage()||'es')&&Cloud.admin()&&rpPeriod===selectedPeriod()&&rpSession===Cloud.user()?.id&&rpSource===result&&rpIncReady===incidenciasReady;
+ $('rpDownload').addEventListener('click',()=>{if(!ready())return;const u=URL.createObjectURL(rpBlob),a=document.createElement('a');a.href=u;a.download=rpView.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);rpStatus('Imagen PNG generada.');});
+ $('rpCopy').addEventListener('click',async()=>{if(!ready())return;try{if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('Portapapeles no disponible.');await navigator.clipboard.write([new ClipboardItem({'image/png':rpBlob})]);rpStatus('Imagen copiada.');}catch(e){rpStatus('No se pudo copiar. Usa Generar imagen para descargar el PNG.');}});
 }
 window.addEventListener('DOMContentLoaded',initialize);
 })();

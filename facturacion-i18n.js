@@ -3,6 +3,54 @@
 (function(root){'use strict';
  const KEY='facturacion_pdv_idioma';
  const translations={
+"RESUMEN DE FACTURACIÓN Y PENALIDADES":["BILLING AND PENALTIES SUMMARY", "结算及罚款汇总"],
+"Resumen general":["General summary", "总体汇总"],
+"Resumen de penalidades":["Penalty summary", "罚款汇总"],
+"Totales penalidades":["Penalty totals", "罚款合计"],
+"Guías":["Waybills", "运单数"],
+"Promedio logrado":["Average actual time", "平均实际时效"],
+"Bruto sin tarifa escalonada":["Gross before tiered rates", "未应用阶梯费率的总额"],
+"Tarifa escalonada 48hrs":["48-hour tiered rate", "48小时阶梯费率"],
+"Neto final":["Final net", "最终净额"],
+"Penalidad inicial":["Initial penalty", "原始罚款"],
+"Penalidad final":["Final penalty", "最终罚款"],
+"Total a facturar":["Total to invoice", "应结算总额"],
+"No disponible":["Not available", "暂不可用"],
+"Periodo":["Period", "账期"],
+"Penalidad":["Penalty", "罚款类型"],
+"Motivo":["Reason", "减免原因"],
+"Guías únicas":["Unique waybills", "去重运单数"],
+"Filas":["Rows", "记录数"],
+"Monto inicial":["Initial amount", "原始金额"],
+"Base ajustada":["Adjusted base", "调整后基数"],
+"Exonerado":["Waived amount", "减免金额"],
+"TOTAL":["TOTAL", "合计"],
+"Sin penalidades en los periodos vinculados.":["No penalties in linked periods.", "关联账期内无罚款。"],
+"Total a facturar = Neto final − Penalidad final.":["Total to invoice = Final net − Final penalty.", "应结算总额 = 最终净额 − 最终罚款。"],
+"Consulta dinámica de penalidades":["Live penalty data", "动态罚款数据"],
+"Penalidades congeladas":["Frozen penalties", "罚款已冻结"],
+"Sin periodos de penalidades vinculados":["No linked penalty periods", "未关联罚款账期"],
+"Guías únicas por motivo: una guía puede tener varias penalidades. Los ajustes de conciliación no corresponden a guías.":["Unique waybills per reason: one waybill may have multiple penalties. Reconciliation adjustments are not waybills.", "按原因统计去重运单：同一运单可能有多项罚款。对账调整不对应运单。"],
+"La agrupación incluye PDV sin guías facturadas; se consideran sus penalidades vinculadas.":["The group includes PDVs with no billed waybills; their linked penalties are included.", "分组包含无结算运单的PDV，仍计入其关联罚款。"],
+"Motivos personalizados sin traducción: se conserva el texto original.":["Custom reasons without a translation retain their original text.", "无对应翻译的自定义原因保留原文。"],
+"Ver resumen":["View summary", "查看汇总"],
+"Copiar imagen":["Copy image", "复制图片"],
+"Generar imagen":["Generate image", "生成图片"],
+"Cerrar":["Close", "关闭"],
+"Idioma de la interfaz":["Interface language", "界面语言"],
+"Resumen de facturación y penalidades":["Billing and penalties summary", "结算及罚款汇总"],
+"Consultando penalidades vinculadas…":["Loading linked penalties…", "正在查询关联罚款…"],
+"Preparando imagen…":["Preparing image…", "正在生成图片…"],
+"Imagen PNG generada.":["PNG image generated.", "PNG图片已生成。"],
+"Imagen copiada.":["Image copied.", "图片已复制。"],
+"No se pudo copiar. Usa Generar imagen para descargar el PNG.":["Could not copy. Use Generate image to download the PNG.", "复制失败。请使用生成图片下载PNG。"],
+"Cambió el periodo o cálculo. Vuelve a abrir el resumen.":["The period or calculation changed. Reopen the summary.", "账期或计算已更改，请重新打开汇总。"],
+"Carga y calcula el periodo antes de consultar el resumen.":["Load and calculate the period before viewing the summary.", "请先加载并计算账期，再查看汇总。"],
+"No se pudo crear la imagen.":["Could not create the image.", "无法创建图片。"],
+"No se pudo generar el PNG.":["Could not generate the PNG.", "无法生成PNG。"],
+"La ficha es demasiado extensa para una sola imagen. Genera el resumen por PDV.":["The report is too long for one image. Generate a summary by PDV.", "汇总过长，无法生成单张图片。请按PDV生成。"],
+"Tarifas, tiempos y liquidaciones · V4.2 · resumen multilingüe y penalidades vinculadas":["Rates, times and settlements · V4.2 · multilingual summary and linked penalties", "费率、时效与结算 · V4.2 · 多语言汇总及关联罚款"],
+
   "Tarifas, tiempos y liquidaciones · V3.4 · cargas por periodo":["Rates, delivery times and settlements · V3.4 · period imports", "费率、时效与结算 · V3.4 · 按账期导入"],
   "＋ Cargar Excel por periodo":["＋ Import Excel by period", "＋ 按账期导入Excel"],
   "Asignar periodo a carga existente":["Assign period to existing upload", "为现有数据分配账期"],
@@ -354,6 +402,7 @@
   'Marca uno o varios departamentos, provincias o distritos. Dentro de cada filtro se aplica cualquiera de los elegidos; entre filtros se combinan los criterios. La búsqueda solo localiza opciones, no las marca automáticamente.':['Select multiple departments, provinces or districts. Within a filter, any selected item matches; across filters, conditions combine. Searching locates options but does not select them.','可多选大区、省市或区县。同一筛选内匹配任一选项，不同筛选之间组合条件。搜索只定位选项，不会自动勾选。']
  };
  const dynamicPatterns=[
+  [/^(.+) · (\d{4}-\d{2}): (\d+)\/(\d+) penalidades$/, (p,period,a,b)=>[`${p} · ${period}: ${a}/${b} penalties`,`${p} · ${period}：${a}/${b}项罚款`]],
   [/^Agrupar selección \(?(\d+)\)?$/,n=>[`Group selected (${n})`,`将所选PDV分组（${n}）`]],
   [/^([\d.,]+) PDV · ([\d.,]+) guías · ([\d.,]+) grupos$/, (a,b,c)=>[`${a} PDVs · ${b} waybills · ${c} groups`,`${a}个PDV · ${b}票运单 · ${c}个分组`]],
   [/^([\d.,]+) agrupaciones disponibles\. Los grupos se comparten entre administradores\.$/, n=>[`${n} available groups. Groups are shared across administrators.`,`可用分组${n}个。管理员共享分组。`]],
@@ -391,7 +440,7 @@
  function visitNode(node){
   if(node.nodeType!==3)return;
   const parent=node.parentElement;
-  if(!parent||parent.closest('script,style,textarea,code,pre,[contenteditable="true"]'))return;
+  if(!parent||parent.closest('script,style,textarea,code,pre,[contenteditable="true"],[data-rp-localized]'))return;
   let rec=originals.get(node),value=node.nodeValue;
   if(!rec||value!==rec.output){rec={original:value,output:value};originals.set(node,rec);}
   const converted=translateText(rec.original);
@@ -434,7 +483,7 @@
    while(work.length){
      const n=work.pop();if(n.nodeType===3){visitNode(n);continue;}
      if(n.nodeType!==1)continue;
-     if(['SCRIPT','STYLE','TEXTAREA'].includes(n.tagName))continue;
+     if(['SCRIPT','STYLE','TEXTAREA'].includes(n.tagName)||n.closest?.('[data-rp-localized]'))continue;
      visitElement(n);
      for(let p=n.lastChild;p;p=p.previousSibling)work.push(p);
    }

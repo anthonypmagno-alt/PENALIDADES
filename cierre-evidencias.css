@@ -11,3 +11,13 @@
 
 /* V1.4 administración masiva */
 #linkDialog{width:min(1120px,96vw)}#linkDialog details{border:1px solid #dce5ef;border-radius:8px;padding:9px;margin:8px 0}#linkDialog summary{cursor:pointer;font-weight:650}.bulk-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:10px 0}.bulk-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bulk-counts div{border:1px solid #dce5ef;border-radius:8px;padding:8px}.bulk-counts b{display:block;font-size:20px}.bulk-toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}.bulk-toolbar button{font-size:12px;padding:8px}.bulk-danger{color:#a23b36;background:#fff0ee}.bulk-results{border:1px solid #c6d7e9;background:#f5f9fd;border-radius:8px;padding:12px;margin:12px 0}.bulk-results input{width:100%;min-width:240px;font-size:11px}.bulk-log,#linkStatus,#bulkPasteStatus{white-space:pre-wrap;overflow-wrap:anywhere}.bulk-log{max-height:150px;overflow:auto;font-size:12px}#linkList{max-height:45vh;overflow:auto}#linkList th{position:sticky;top:0;z-index:2}#linkList th:first-child{z-index:3}#linkList input[type=checkbox]{width:auto;accent-color:#1765b8}#bulkCodes{margin-top:8px}#linkList td:nth-child(2){font-weight:650}#bulkResultList{max-height:260px;overflow:auto}@media(max-width:600px){.bulk-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.bulk-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.bulk-toolbar button{flex:1}}
+
+/* V1.5: columnas contiguas fijas, cabecera fija, fondo opaco. */
+.matrix{--pdv-fixed:176px;--score-fixed:90px}
+.matrix .pdv-col,.matrix .pdv-head{position:sticky;left:0;width:var(--pdv-fixed);min-width:var(--pdv-fixed);max-width:var(--pdv-fixed);background:#fff;z-index:3;white-space:normal;text-align:left}
+.matrix .score,.matrix .score-head{position:sticky;left:var(--pdv-fixed);width:var(--score-fixed);min-width:var(--score-fixed);max-width:var(--score-fixed);background:#edf4fa;z-index:3;box-shadow:3px 0 5px #20364e25;text-align:center}
+.matrix .pdv-head,.matrix .score-head{top:0;background:#e3edf8;z-index:5}
+.matrix .pdv-col .pdv-state-btn{margin:2px 0 0 4px;white-space:normal}
+.excluded,.matrix .daycell.excluded{background:#e2e8f0;color:#475569}.exclusion-list{max-height:220px;overflow:auto;border:1px solid #dce5ef;padding:8px;border-radius:7px}.exclusion-list label{display:flex;align-items:center;gap:8px;padding:4px}.exclusion-list label input{flex:none}#exclusionStatus:not(:empty){padding:8px;border-radius:6px;background:#e4eefb}
+@media(max-width:650px){.matrix{--pdv-fixed:122px;--score-fixed:66px}}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}

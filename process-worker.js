@@ -11,15 +11,23 @@ function Ke(fe={}){let U=fe,Ne={},Ze="",G="GUIAS A REVISAR",Xe="CREDENCIALES",x=
 `),It(n.tipoEscaneoExportacion)&&(n.repartidor=""),delete n._bloquesTipo,delete n._clavesCaso,delete n._fechaComparable,delete n._fechaResponsableTrackBreak,n}).sort(function(e,n){return String(e.guia).localeCompare(String(n.guia),"es")})):[]}function rt(t){return{fila:0,guia:String(t||"").trim(),encargado:"",pdv:"",area:"",region:"",fecha:"",estado:"PENDIENTE",tipo:"",casosResumen:[],comentario:"",cerro:"",fr:"",ultimaOperacion:"",tipoEscaneoReciente:"",repartidor:"",ultimoEstadoExportacion:"",dpto:"",prov:"",dsto:"",puntoEntregaExportacion:"",areaAsignadaEntrega:"",observacionPDV:"",fechaPDV:"",comentarioVisiblePDV:!1,fuentes:[],_bloquesTipo:[],_clavesCaso:{},_fechaComparable:0}}function at(t,e){let n=E(e);return n?(t[n]||(t[n]=rt(e)),t[n]):null}function it(t,e){e=String(e||"").trim(),e&&t._bloquesTipo.indexOf(e)===-1&&t._bloquesTipo.push(e)}function st(t,e,n,desdeCallaoSalidaTR12=false,desdeTrackBreak=false){e=S(e),n=String(n||"");if(!e||!n)return;let o=e+"|"+n;if(t._clavesCaso[o]){const caso=t.casosResumen.find(c=>c.pdv===e&&c.categoria===n);if(caso){if(desdeCallaoSalidaTR12)caso.origenCallaoSalidaTR12=true;if(desdeTrackBreak)caso.origenTrackBreak=true;}return;}t._clavesCaso[o]=!0;t.casosResumen.push({pdv:e,categoria:n,...(desdeCallaoSalidaTR12?{origenCallaoSalidaTR12:true}:{}),...(desdeTrackBreak?{origenTrackBreak:true}:{})});}function ee(t){let e=String(t??"").trim();if(!/^\d{4,6}(?:[.,]\d+)?$/.test(e))return e;let n=Number(e.replace(",","."));if(n<1||n>2958465)return e;let o=new Date(Date.UTC(1899,11,30)+Math.round(n*86400)*1e3),r=a=>String(a).padStart(2,"0");return r(o.getUTCDate())+"/"+r(o.getUTCMonth()+1)+"/"+o.getUTCFullYear()+" "+r(o.getUTCHours())+":"+r(o.getUTCMinutes())+":"+r(o.getUTCSeconds())}function he(t){let e=ee(t),n=e.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/),o=n?new Date(Number(n[3]),Number(n[2])-1,Number(n[1]),Number(n[4]||0),Number(n[5]||0),Number(n[6]||0)):new Date(e.replace(" ","T"));return isNaN(o.getTime())?0:o.getTime()}function ct(t,e,n){e=e||{},n&&t.fuentes.indexOf(n)===-1&&t.fuentes.push(n),e.encargado&&(t.encargado=e.encargado),e.area&&(t.area=e.area),e.region&&(t.region=e.region),e.repartidor&&(t.repartidor=e.repartidor);let o=he(e.ultimaOperacion);!t.ultimaOperacion||o&&o>=t._fechaComparable?(e.pdv&&(t.pdv=S(e.pdv)),e.ultimaOperacion&&(t.ultimaOperacion=e.ultimaOperacion),e.tipoEscaneoReciente&&(t.tipoEscaneoReciente=e.tipoEscaneoReciente),o&&(t._fechaComparable=o)):(!t.pdv&&e.pdv&&(t.pdv=S(e.pdv)),!t.tipoEscaneoReciente&&e.tipoEscaneoReciente&&(t.tipoEscaneoReciente=e.tipoEscaneoReciente))}function lt(t){
  // COLA LARGA usa la fuente EXPORTACION GUIAS compartida.
  // Cola Larga: ubicación real de Exportación, jamás Punto de entrega.
- // Callao.SC se conserva aunque todavía no figure en PDV LISTA.
+ // Callao.SC y JUNIN.CEDIS se conservan aunque todavía no figuren en PDV LISTA.
  const lista=Dt();
  Object.values(lista).forEach(function(r){
   const guia=m(r,"Número de guía");if(!guia)return;
   const ultimo=m(r,"Punto de escaneo más reciente")||m(r,"Nombre del punto de escaneo más reciente")||m(r,"Nombre del punto de escaneo");
   const entrega=m(r,"Punto de entrega");
   const puntoUltimo=T(ultimo),pdvEntrega=T(entrega);
-  const enCallao=S(ultimo)==="CALLAO.SC";
-  const punto=enCallao&&puntoUltimo.pdvSinResolver?{pdv:"CALLAO.SC",area:"Callao.SC",region:"Sorting Center",encargado:"",pdvSinResolver:false}:puntoUltimo;
+  const enCallao=S(ultimo)==="CALLAO.SC",enJuninCedis=/^JUNIN[. -]?CEDIS$/.test(S(ultimo));
+  let punto=puntoUltimo;
+  if(punto.pdvSinResolver&&enCallao)punto={pdv:"CALLAO.SC",area:"Callao.SC",region:"Sorting Center",encargado:"",pdvSinResolver:false};
+  if(punto.pdvSinResolver&&enJuninCedis){
+    const entradas=Object.values(je().exactos).filter(v=>v.length===1).map(v=>v[0]);
+    const canon=entradas.filter(x=>/^JUNIN[. -]?CEDIS$/.test(S(x.pdv)));
+    // Sin ficha explícita, persistir el almacén fuera del alcance inferido
+    // de los PDV JUN. Solo la UI de administrador puede agruparlo visualmente.
+    punto=canon.length===1?{...canon[0],pdvSinResolver:false}:{pdv:"JUNIN.CEDIS",area:"JUNÍN · CEDIS",region:"Centros de distribución",encargado:"",pdvSinResolver:false};
+  }
   // Conservar puntos sin catálogo para el conteo informativo de administrador.
   // No se atribuyen a PDV de destino ni se generan casos operativos de cola.
   const sinCatalogo=!!punto.pdvSinResolver;

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261220-V18-31-EMPLEADO-ENTREGA"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261220-V18-33-TARJETA-GUIA"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
 <script src="./bridge.js?v=20261218-cola-cedis-v1828"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261220-V18-31-EMPLEADO-ENTREGA</title><meta name="app-build" content="20261220-V18-31-EMPLEADO-ENTREGA">
+  <title>Gestión de guías V2 · 20261220-V18-33-TARJETA-GUIA</title><meta name="app-build" content="20261220-V18-33-TARJETA-GUIA">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -745,7 +745,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.31 <span class="build-stamp" id="buildStamp">Edición 20261220-V18-31-EMPLEADO-ENTREGA</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.33 <span class="build-stamp" id="buildStamp">Edición 20261220-V18-33-TARJETA-GUIA</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -896,7 +896,7 @@ JPE000033816809"></textarea><div><button type="button" onclick="aplicarListaGuia
         </div>
         <div class="bulk-toolbar">
           <div class="bulk-info"><b id="bulkCount">0 guías seleccionadas</b><br><span id="bulkRoleHelp">La gestión masiva aplica comentario, cierre y notificación al PDV.</span></div>
-          <div class="bulk-actions"><button class="secondary" onclick="seleccionarVisibles()">Seleccionar visibles</button><button class="secondary" onclick="copiarGuiasSeleccionadas('gestion')">Copiar guías seleccionadas</button><button class="secondary" onclick="limpiarSeleccion()">Limpiar selección</button><button id="btnPrintDetalleGestion" class="secondary" disabled="" onclick="verDetalleSeleccionadoGestion()">Imprimir detalle seleccionado</button><button id="btnPrintGestion" class="secondary" disabled="" onclick="verGuiasSeleccionadasGestion()">Imprimir guías seleccionadas</button><button id="btnBulkManage" class="small" disabled="" onclick="abrirGestionMasiva()">Gestionar seleccionadas</button><button id="btnBulkManagerComment" class="small" hidden="" disabled="" onclick="abrirComentarioGestionEncargadoMasivo()">Comentario de gestión masivo</button></div>
+          <div class="bulk-actions"><button class="secondary" onclick="seleccionarVisibles()">Seleccionar visibles</button><button class="secondary" onclick="copiarGuiasSeleccionadas('gestion')">Copiar guías seleccionadas</button><button class="secondary" onclick="limpiarSeleccion()">Limpiar selección</button><button id="btnPrintDetalleGestion" class="secondary" disabled="" onclick="verDetalleSeleccionadoGestion()">Imprimir detalle seleccionado</button><button id="btnTarjetaGuiaGestion" class="secondary" type="button" disabled onclick="abrirTarjetaGuiaGestion()">Tarjeta de guía</button><button id="btnPrintGestion" class="secondary" disabled="" onclick="verGuiasSeleccionadasGestion()">Imprimir guías seleccionadas</button><button id="btnBulkManage" class="small" disabled="" onclick="abrirGestionMasiva()">Gestionar seleccionadas</button><button id="btnBulkManagerComment" class="small" hidden="" disabled="" onclick="abrirComentarioGestionEncargadoMasivo()">Comentario de gestión masivo</button></div>
         </div>
         <div id="revisionEditContext" class="revision-edit-context hidden" role="status" aria-live="polite"><span id="revisionEditContextText"></span><button type="button" class="secondary" onclick="enfocarEdicionActiva()">Ir a guía</button></div>
         <div id="comentarioGestionEstado" class="source-note" role="status" aria-live="polite"></div>
@@ -3865,7 +3865,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
   function actualizarBarraSeleccion(){
     const cantidadSeleccionada=seleccionadas.size,visibles=[...seleccionadas].filter(fila=>filasVisiblesSeleccion.has(fila)).length,totalVisibles=filtradas.length;
     document.getElementById("bulkCount").textContent=cantidadSeleccionada+" guía"+(cantidadSeleccionada===1?" seleccionada":"s seleccionadas")+(cantidadSeleccionada!==visibles?" · "+visibles+" visibles":"");
-    const manage=document.getElementById("btnBulkManage");if(manage){manage.hidden=sesion?.rol!=="ADMINISTRADOR";manage.disabled=!cantidadSeleccionada;}const managerComment=document.getElementById("btnBulkManagerComment");if(managerComment){managerComment.hidden=sesion?.rol!=="ENCARGADO";managerComment.disabled=!cantidadSeleccionada||!comentarioGestionEncargadoDisponible;}const roleHelp=document.getElementById("bulkRoleHelp");if(roleHelp)roleHelp.textContent=sesion?.rol==="ENCARGADO"?"La acción masiva del encargado actualiza solo su comentario de gestión.":"La gestión masiva aplica comentario, cierre y notificación al PDV.";document.getElementById("btnPrintGestion").disabled=!cantidadSeleccionada;document.getElementById("btnPrintDetalleGestion").disabled=!cantidadSeleccionada;
+    const manage=document.getElementById("btnBulkManage");if(manage){manage.hidden=sesion?.rol!=="ADMINISTRADOR";manage.disabled=!cantidadSeleccionada;}const managerComment=document.getElementById("btnBulkManagerComment");if(managerComment){managerComment.hidden=sesion?.rol!=="ENCARGADO";managerComment.disabled=!cantidadSeleccionada||!comentarioGestionEncargadoDisponible;}const roleHelp=document.getElementById("bulkRoleHelp");if(roleHelp)roleHelp.textContent=sesion?.rol==="ENCARGADO"?"La acción masiva del encargado actualiza solo su comentario de gestión.":"La gestión masiva aplica comentario, cierre y notificación al PDV.";document.getElementById("btnPrintGestion").disabled=!cantidadSeleccionada;document.getElementById("btnPrintDetalleGestion").disabled=!cantidadSeleccionada;document.getElementById("btnTarjetaGuiaGestion").disabled=!cantidadSeleccionada;
     const check=document.getElementById("checkAllVisible");if(check){check.checked=Boolean(totalVisibles&&visibles===totalVisibles);check.indeterminate=Boolean(visibles&&visibles<totalVisibles);check.disabled=!totalVisibles;}
   }
   function abrirGestionMasiva(){const cantidad=seleccionActual().length;if(sesion?.rol!=="ADMINISTRADOR"){toast("La gestión masiva del comentario principal está reservada al administrador.",false);return;}if(!cantidad){toast("Seleccione al menos una guía.",false);return;}document.getElementById("bulkModalCount").textContent="La gestión se aplicará a "+cantidad+" guía"+(cantidad===1?" seleccionada.":"s seleccionadas.");document.getElementById("bulkComment").value="";document.getElementById("bulkCierre").checked=false;document.getElementById("bulkNotificacion").checked=false;document.getElementById("bulkSubcampo1").innerHTML=opcionesSubcampo1Html("");document.getElementById("bulkSubcampo1").disabled=!catalogoComentariosDisponible;actualizarOpcionesSubcampo2Masivo();document.getElementById("bulkModal").style.display="flex";setTimeout(()=>document.getElementById("bulkComment").focus(),50);}
@@ -4095,8 +4095,101 @@ function textoDetalleGestion(html){
  };plantilla.content.childNodes.forEach(recorrer);
  return partes.join('').replace(/\n[ \t]*\n+/g,'\n').trim();
 }
+// Tarjeta individual: misma selección, datos y permisos del detalle.
+let tarjetaGuiaEstado=null,tarjetaGuiaSecuencia=0,tarjetaGuiaUrl=null,tarjetaGuiaBlob=null;
+function datosTarjetaDetalleGestion(x,rol,destinoHtml=formatearDestinoGestion(x),actualizacionHtml=formatearUltimaActualizacion(x,false)){
+ return {pdv:String(x.pdv||'').trim()||'SIN PDV',guia:String(x.guia||''),encargado:String(x.encargado||''),empleadoEntrega:empleadoEntregaVisible(x,'repartidor'),destino:textoDetalleGestion(destinoHtml),tipo:String(x.tipo||''),actualizacion:textoDetalleGestion(actualizacionHtml),comentario:String((rol==='PDV'?x.comentarioEncargadoPDV:x.comentario)||''),comentarioGestion:String(x.comentarioGestionEncargado||'')};
+}
+function tarjetaGuiaValida(estado=tarjetaGuiaEstado){return !!estado&&estado===tarjetaGuiaEstado&&coincideIdentidadDetalle(estado.identidad);}
+function liberarTarjetaGuia(){
+ tarjetaGuiaSecuencia++;
+ if(tarjetaGuiaUrl)URL.revokeObjectURL(tarjetaGuiaUrl);
+ tarjetaGuiaUrl=null;tarjetaGuiaBlob=null;
+ const img=document.getElementById('tarjetaGuiaImagen');if(img){img.removeAttribute('src');img.hidden=true;}
+ for(const id of ['tarjetaGuiaCopiar','tarjetaGuiaDescargar']){const b=document.getElementById(id);if(b)b.disabled=true;}
+}
+function cerrarTarjetaGuiaGestion(restaurarFoco=true){
+ const anterior=tarjetaGuiaEstado;tarjetaGuiaEstado=null;liberarTarjetaGuia();
+ const modal=document.getElementById('tarjetaGuiaModal');if(modal)modal.style.display='none';
+ const select=document.getElementById('tarjetaGuiaSelector');if(select)select.replaceChildren();
+ const buscar=document.getElementById('tarjetaGuiaBuscar');if(buscar)buscar.value='';
+ const estado=document.getElementById('tarjetaGuiaEstadoTexto');if(estado)estado.textContent='';
+ if(restaurarFoco&&anterior?.foco?.isConnected)anterior.foco.focus();
+}
+function abrirTarjetaGuiaGestion(desdeDetalle=false){
+ const id=identidadDetalleGestion();if(!id.token){toast('Vuelve a iniciar sesión.',false);return;}
+ let filas,principal=id.rol==='PDV'?'COMENTARIO DEL PDV':'COMENTARIO ADMINISTRADOR';
+ if(desdeDetalle){
+  if(!detalleExportable||!coincideIdentidadDetalle(detalleExportable.identidad)){toast('Vuelve a abrir el detalle seleccionado.',false);return;}
+  filas=detalleExportable.filas.map(({imagen,...x})=>x);principal=detalleExportable.principal;
+ }else{
+  const vistos=new Set();filas=guias.filter(x=>{const k=claveGuiaExcel(x.guia);if(!seleccionadas.has(Number(x.fila))||!k||vistos.has(k))return false;vistos.add(k);return true;}).map(x=>datosTarjetaDetalleGestion(x,id.rol));
+  filas.sort((a,b)=>a.pdv.localeCompare(b.pdv,'es',{numeric:true})||a.guia.localeCompare(b.guia,'es',{numeric:true}));
+ }
+ if(!filas.length){toast('Selecciona al menos una guía.',false);return;}
+ const foco=document.activeElement;cerrarTarjetaGuiaGestion(false);
+ tarjetaGuiaEstado={identidad:id,principal,filas,visibles:[],indice:null,foco};
+ document.getElementById('tarjetaGuiaNavegacion').hidden=filas.length===1;
+ document.getElementById('tarjetaGuiaModal').style.display='flex';
+ filtrarTarjetasGuiaGestion();
+ document.getElementById(filas.length>1?'tarjetaGuiaBuscar':'tarjetaGuiaCerrar').focus();
+}
+function filtrarTarjetasGuiaGestion(){
+ const t=tarjetaGuiaEstado;if(!tarjetaGuiaValida(t))return cerrarTarjetaGuiaGestion(false);
+ const q=document.getElementById('tarjetaGuiaBuscar').value.trim().toLocaleLowerCase('es'),select=document.getElementById('tarjetaGuiaSelector');
+ const indices=t.filas.map((x,i)=>({x,i})).filter(({x})=>[x.guia,x.pdv,x.empleadoEntrega].some(v=>String(v||'').toLocaleLowerCase('es').includes(q))).map(({i})=>i);
+ t.visibles=indices;select.replaceChildren();
+ for(const i of indices){const x=t.filas[i],o=document.createElement('option');o.value=String(i);o.textContent=x.guia+' · '+x.pdv+(x.empleadoEntrega?' · '+x.empleadoEntrega:'');select.append(o);}
+ t.indice=indices.includes(t.indice)?t.indice:(indices[0]??null);
+ select.disabled=!indices.length;
+ if(t.indice!==null)select.value=String(t.indice);
+ seleccionarTarjetaGuiaGestion(t.indice);
+}
+function moverTarjetaGuiaGestion(paso){
+ const t=tarjetaGuiaEstado;if(!tarjetaGuiaValida(t))return cerrarTarjetaGuiaGestion(false);
+ const i=t.visibles.indexOf(t.indice)+paso;if(i>=0&&i<t.visibles.length){document.getElementById('tarjetaGuiaSelector').value=String(t.visibles[i]);seleccionarTarjetaGuiaGestion(t.visibles[i]);}
+}
+async function seleccionarTarjetaGuiaGestion(indice){
+ const t=tarjetaGuiaEstado;if(!tarjetaGuiaValida(t))return cerrarTarjetaGuiaGestion(false);
+ liberarTarjetaGuia();const sec=tarjetaGuiaSecuencia,estado=document.getElementById('tarjetaGuiaEstadoTexto');
+ const i=indice===null||indice===''?null:Number(indice);t.indice=t.visibles.includes(i)?i:null;
+ const pos=t.visibles.indexOf(t.indice);
+ document.getElementById('tarjetaGuiaAnterior').disabled=pos<=0;
+ document.getElementById('tarjetaGuiaSiguiente').disabled=pos<0||pos>=t.visibles.length-1;
+ document.getElementById('tarjetaGuiaContador').textContent=pos<0?'0 guías':(pos+1)+' de '+t.visibles.length+' guías';
+ if(pos<0){estado.textContent='No hay guías que coincidan con la búsqueda.';return;}
+ estado.textContent='Generando tarjeta…';
+ const vigente=()=>tarjetaGuiaValida(t)&&sec===tarjetaGuiaSecuencia&&t.indice===i;
+ try{
+  const {renderizarTarjetaGuia}=await import('./tarjeta-guia.js?v=1833');if(!vigente())return;
+  const canvas=renderizarTarjetaGuia(t.filas[i],t.principal);
+  const blob=await new Promise((res,rej)=>canvas.toBlob(b=>b?res(b):rej(Error('No se pudo generar el PNG.')),'image/png'));
+  if(!vigente())return;
+  tarjetaGuiaBlob=blob;tarjetaGuiaUrl=URL.createObjectURL(blob);
+  const img=document.getElementById('tarjetaGuiaImagen');img.alt='Tarjeta de guía '+t.filas[i].guia;img.src=tarjetaGuiaUrl;img.hidden=false;
+  document.getElementById('tarjetaGuiaCopiar').disabled=false;document.getElementById('tarjetaGuiaDescargar').disabled=false;
+  estado.textContent='Lista para copiar o descargar.';
+ }catch(e){if(vigente())estado.textContent='No se pudo generar la tarjeta: '+errorTexto(e);}
+}
+async function copiarTarjetaGuiaGestion(){
+ const t=tarjetaGuiaEstado,blob=tarjetaGuiaBlob;
+ if(!tarjetaGuiaValida(t)||!blob)return;
+ const sec=tarjetaGuiaSecuencia,estado=document.getElementById('tarjetaGuiaEstadoTexto');
+ try{
+  if(!window.isSecureContext||typeof ClipboardItem==='undefined'||!navigator.clipboard?.write)throw Error('Portapapeles de imágenes no disponible');
+  await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+  if(tarjetaGuiaValida(t)&&sec===tarjetaGuiaSecuencia){estado.textContent='Imagen copiada. Pégala en tu chat con Ctrl+V.';toast('Tarjeta copiada como imagen.',true);}
+ }catch(e){if(tarjetaGuiaValida(t)&&sec===tarjetaGuiaSecuencia)estado.textContent='El navegador no permitió copiar la imagen. Usa Descargar PNG y adjúntala al chat.';}
+}
+function descargarTarjetaGuiaGestion(){
+ const t=tarjetaGuiaEstado;if(!tarjetaGuiaValida(t)||!tarjetaGuiaBlob||!tarjetaGuiaUrl||t.indice===null)return;
+ const guia=t.filas[t.indice],nombre=String(guia.guia).replace(/[^a-zA-Z0-9_.-]/g,'_').slice(0,100)||'GUIA';
+ const a=document.createElement('a');a.href=tarjetaGuiaUrl;a.download='Tarjeta_'+nombre+'.png';document.body.appendChild(a);a.click();a.remove();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tarjetaGuiaEstado){e.preventDefault();cerrarTarjetaGuiaGestion();}});
+
 function cerrarDetalleSeleccionadoGestion(){
- detalleExportControl?.abort();detalleExportable=null;
+ cerrarTarjetaGuiaGestion(false);detalleExportControl?.abort();detalleExportable=null;
  if(detalleDescargaUrl){URL.revokeObjectURL(detalleDescargaUrl);detalleDescargaUrl=null;}
  const modal=document.getElementById('detalleGestionModal');if(modal)modal.style.display='none';
  const frame=document.getElementById('detalleGestionPreview');if(frame)frame.srcdoc='';
@@ -4122,7 +4215,7 @@ async function exportarDetalleSeleccionadoGestion(formato){
  const verificar=()=>{if(control.signal.aborted||detalleExportable!==datos||!coincideIdentidadDetalle(datos.identidad)||(esZip&&sesion?.rol!=='ADMINISTRADOR'))throw Error('Exportación cancelada o sesión modificada.');};
  try{
   if(esZip){const validacion=await rpcFuentesGuardar('obtenerSesion',datos.identidad.token);verificar();if(!validacion?.ok||validacion.rol!=='ADMINISTRADOR')throw Error('El ZIP requiere una sesión activa de administrador.');}
-  const {crearExcelDetalle,generarZipDetalle}=await import('./detalle-exportacion.js?v=1831');verificar();
+  const {crearExcelDetalle,generarZipDetalle}=await import('./detalle-exportacion.js?v=1832');verificar();
   const partesFecha=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));const fecha=partesFecha.year+'-'+partesFecha.month+'-'+partesFecha.day;
   const opciones={principal:datos.principal,signal:control.signal,portada:leerPortadaPdf()?.imagen||null};
   if(esZip){
@@ -4154,7 +4247,7 @@ async function verDetalleSeleccionadoGestion(){
    if(!coincideIdentidadDetalle(identidad))throw Error('La sesión cambió.');
    const comentarioPrincipal=identidad.rol==='PDV'?x.comentarioEncargadoPDV:x.comentario;
    const pdv=String(x.pdv||'').trim()||'SIN PDV',grupo=grupos.get(pdv),empleadoEntrega=empleadoEntregaVisible(x,'repartidor'),destino=formatearDestinoGestion(x),actualizacion=formatearUltimaActualizacion(x,false);
-   grupo.exportables.push({pdv,imagen:imagenExportacion,guia:String(x.guia),encargado:String(x.encargado||''),empleadoEntrega,destino:textoDetalleGestion(destino),tipo:String(x.tipo||''),actualizacion:textoDetalleGestion(actualizacion),comentario:String(comentarioPrincipal||''),comentarioGestion:String(x.comentarioGestionEncargado||'')});
+   grupo.exportables.push({...datosTarjetaDetalleGestion(x,identidad.rol,destino,actualizacion),imagen:imagenExportacion});
    grupo.filas.push('<tr><td class="qr"><img src="'+esc(imagen)+'" alt="QR '+esc(x.guia)+'"></td><td><b>'+esc(x.guia)+'</b></td><td>'+esc(x.encargado||'')+'</td><td>'+esc(empleadoEntrega)+'</td><td>'+destino+'</td><td class="multiline">'+esc(x.tipo||'')+'</td><td>'+actualizacion+'</td><td class="multiline">'+esc(comentarioPrincipal||'')+'</td><td class="multiline">'+esc(x.comentarioGestionEncargado||'')+'</td></tr>');
    if(i%30===29)await new Promise(r=>setTimeout(r,0));
   }
@@ -4486,7 +4579,25 @@ function toggleCargaOperativa(){
  const oculto=contenido.classList.toggle('hidden');boton.textContent=oculto?'Mostrar carga':'Ocultar carga';boton.setAttribute('aria-expanded',String(!oculto));
 }
 </script>
-<div id="excelQrModal" class="modal" onclick="if(event.target===this)this.style.display='none'"><div class="modal-card" style="width:min(1700px,98vw);max-height:90vh;overflow:auto"><button class="secondary" onclick="document.getElementById('excelQrModal').style.display='none'">Cerrar</button><button type="button" class="secondary" onclick="imprimirGuiasSeleccionadasExcel()">Generar PDF: penalidades y QR</button><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><h3>Guías seleccionadas</h3><div id="excelQrGroups"></div></div></div><div id="detalleGestionModal" class="modal" onclick="if(event.target===this)cerrarDetalleSeleccionadoGestion()"><div class="modal-card" style="width:98vw;max-width:1500px"><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px"><button class="secondary" onclick="cerrarDetalleSeleccionadoGestion()">Cerrar</button> <button class="success" onclick="imprimirDetalleSeleccionadoGestion()">Imprimir / Guardar PDF</button><button id="btnExcelDetalleGestion" type="button" class="success" onclick="exportarDetalleSeleccionadoGestion('excel')" disabled>Descargar Excel</button><button id="btnZipDetalleGestion" type="button" class="secondary" style="display:none" onclick="exportarDetalleSeleccionadoGestion('zip')" disabled>ZIP por PDV · PDF + Excel</button><button id="btnCancelarDetalleGestion" type="button" class="secondary" style="display:none" onclick="detalleExportControl?.abort()">Cancelar exportación</button></div><div id="estadoExportacionDetalleGestion" role="status" aria-live="polite" style="margin-top:5px;color:#153e67;font-size:12px"></div><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><p>Detalle de la selección activa. Se muestran los comentarios guardados.</p><iframe id="detalleGestionPreview" title="Vista previa del detalle seleccionado" style="width:100%;height:72vh;border:1px solid #cbd5e1;background:white"></iframe></div></div><div id="v16UsersModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="v16UsersTitle" style="display:none">
+<div id="excelQrModal" class="modal" onclick="if(event.target===this)this.style.display='none'"><div class="modal-card" style="width:min(1700px,98vw);max-height:90vh;overflow:auto"><button class="secondary" onclick="document.getElementById('excelQrModal').style.display='none'">Cerrar</button><button type="button" class="secondary" onclick="imprimirGuiasSeleccionadasExcel()">Generar PDF: penalidades y QR</button><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><h3>Guías seleccionadas</h3><div id="excelQrGroups"></div></div></div><div id="detalleGestionModal" class="modal" onclick="if(event.target===this)cerrarDetalleSeleccionadoGestion()"><div class="modal-card" style="width:98vw;max-width:1500px"><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px"><button class="secondary" onclick="cerrarDetalleSeleccionadoGestion()">Cerrar</button> <button class="success" onclick="imprimirDetalleSeleccionadoGestion()">Imprimir / Guardar PDF</button><button id="btnExcelDetalleGestion" type="button" class="success" onclick="exportarDetalleSeleccionadoGestion('excel')" disabled>Descargar Excel</button><button type="button" class="secondary" onclick="abrirTarjetaGuiaGestion(true)">Tarjeta de guía</button><button id="btnZipDetalleGestion" type="button" class="secondary" style="display:none" onclick="exportarDetalleSeleccionadoGestion('zip')" disabled>ZIP por PDV · PDF + Excel</button><button id="btnCancelarDetalleGestion" type="button" class="secondary" style="display:none" onclick="detalleExportControl?.abort()">Cancelar exportación</button></div><div id="estadoExportacionDetalleGestion" role="status" aria-live="polite" style="margin-top:5px;color:#153e67;font-size:12px"></div><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><p>Detalle de la selección activa. Se muestran los comentarios guardados.</p><iframe id="detalleGestionPreview" title="Vista previa del detalle seleccionado" style="width:100%;height:72vh;border:1px solid #cbd5e1;background:white"></iframe></div></div><div id="tarjetaGuiaModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="tarjetaGuiaTitulo" style="z-index:960;padding:12px" onclick="if(event.target===this)cerrarTarjetaGuiaGestion()">
+ <div class="modal-card" style="width:min(760px,96vw);min-width:0;max-height:94vh;padding:0;overflow:auto;text-align:left;background:#f1f5f9">
+  <div style="position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #cbd5e1;padding:14px 18px">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 id="tarjetaGuiaTitulo" style="margin:0;color:#183653">Tarjeta de guía</h3><button id="tarjetaGuiaCerrar" type="button" class="secondary" onclick="cerrarTarjetaGuiaGestion()" style="margin:0">Cerrar</button></div>
+   <div id="tarjetaGuiaNavegacion" style="margin-top:12px">
+    <label for="tarjetaGuiaBuscar" style="display:block;font-weight:700;color:#475569">Buscar entre guías seleccionadas</label>
+    <input id="tarjetaGuiaBuscar" placeholder="Guía, PDV o empleado de entrega" type="search" style="width:100%;margin-top:4px" oninput="filtrarTarjetasGuiaGestion()">
+    <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+     <button id="tarjetaGuiaAnterior" type="button" class="secondary" onclick="moverTarjetaGuiaGestion(-1)" style="margin:0" aria-label="Guía anterior">‹</button>
+     <select id="tarjetaGuiaSelector" aria-label="Guía seleccionada" style="min-width:0;flex:1" onchange="seleccionarTarjetaGuiaGestion(this.value)"></select>
+     <button id="tarjetaGuiaSiguiente" type="button" class="secondary" onclick="moverTarjetaGuiaGestion(1)" style="margin:0" aria-label="Guía siguiente">›</button>
+    </div><div id="tarjetaGuiaContador" style="font-size:12px;color:#475569;margin-top:5px"></div>
+   </div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button id="tarjetaGuiaCopiar" type="button" class="success" onclick="copiarTarjetaGuiaGestion()" style="margin:0" disabled>Copiar imagen</button><button id="tarjetaGuiaDescargar" type="button" class="secondary" onclick="descargarTarjetaGuiaGestion()" style="margin:0" disabled>Descargar PNG</button></div>
+   <div id="tarjetaGuiaEstadoTexto" role="status" aria-live="polite" style="font-size:12px;color:#475569;margin-top:7px"></div>
+  </div>
+  <div style="padding:16px;text-align:center"><img id="tarjetaGuiaImagen" alt="Tarjeta de guía" hidden style="max-width:100%;height:auto;box-shadow:0 2px 10px #1e293b26;background:white"></div>
+ </div>
+</div><div id="v16UsersModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="v16UsersTitle" style="display:none">
  <div class="modal-card" style="width:min(1000px,96vw);max-width:1000px;max-height:92vh;overflow:auto;text-align:left">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:16px"><h3 id="v16UsersTitle">Administración de usuarios</h3><button id="v16UsersClose" type="button" class="secondary">Cerrar</button></div>
   <form id="v16NewUserForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:18px 0">

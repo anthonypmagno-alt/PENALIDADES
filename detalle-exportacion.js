@@ -19,9 +19,12 @@ const pngBase64=imagen=>{const m=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.ex
 const widths=[15,24,18,25,28,36,35,53,49,49];
 const col=i=>String.fromCharCode(65+i);
 const estilo=xmlDoc('<styleSheet xmlns="'+NS+'"><fonts count="2"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FF153E67"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE8F5"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF94A3B8"/></left><right style="thin"><color rgb="FF94A3B8"/></right><top style="thin"><color rgb="FF94A3B8"/></top><bottom style="thin"><color rgb="FF94A3B8"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
-function anclaImagen(i,fila){
- const n=i+1,ext=92*9525;
- return '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>'+(fila-1)+'</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="'+ext+'" cy="'+ext+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+n+'" name="QR '+n+'"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+n+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+ext+'" cy="'+ext+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+// Anclaje de dos celdas con ambos extremos dentro de la celda A de la guía.
+// Equivale en Excel a "Mover y cambiar tamaño con celdas": el QR se oculta al filtrar su fila.
+function anclaImagen(i,fila,alturaAcumuladaPx){
+ const n=i+1,EMU=9525,margen=6*EMU,ext=92*EMU,fin=margen+ext,r=fila-1;
+ const marca=(tag,offset)=>'<xdr:'+tag+'><xdr:col>0</xdr:col><xdr:colOff>'+offset+'</xdr:colOff><xdr:row>'+r+'</xdr:row><xdr:rowOff>'+offset+'</xdr:rowOff></xdr:'+tag+'>';
+ return '<xdr:twoCellAnchor editAs="twoCell">'+marca('from',margen)+marca('to',fin)+'<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+n+'" name="QR '+n+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+n+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="'+margen+'" y="'+(alturaAcumuladaPx*EMU+margen)+'"/><a:ext cx="'+ext+'" cy="'+ext+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>';
 }
 export async function crearExcelDetalle(rows,{principal='COMENTARIO ADMINISTRADOR',signal,onProgress=()=>{}}={}){
  if(!rows.length)throw Error('No hay guías seleccionadas.');
@@ -32,13 +35,14 @@ export async function crearExcelDetalle(rows,{principal='COMENTARIO ADMINISTRADO
  zip.file('xl/_rels/workbook.xml.rels',rels([['rId1','worksheet','worksheets/sheet1.xml'],['rId2','styles','styles.xml']]));
  zip.file('xl/styles.xml',estilo);
  const filas=['<row r="1" ht="34" customHeight="1">'+h.map((v,i)=>celda(col(i),1,v,1)).join('')+'</row>'],imagenes=[],ir=[];
+ let alturaAcumuladaPx=Math.floor(34*4/3); // alto del encabezado
  for(let i=0;i<rows.length;i++){
   comprobar(signal);const row=rows[i],f=i+2,vals=['',row.guia,row.pdv,...campos.slice(1).map(k=>row[k])];
   const lineas=Math.max(...vals.map((v,j)=>s(v).split(/\r?\n/).reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/Math.max(1,widths[j]-3))),0)));
   const alto=Math.min(409,Math.max(82,lineas*13+9));
   filas.push('<row r="'+f+'" ht="'+alto+'" customHeight="1">'+vals.map((v,j)=>celda(col(j),f,v,2)).join('')+'</row>');
   zip.file('xl/media/image'+(i+1)+'.png',pngBase64(row.imagen),{base64:true});
-  imagenes.push(anclaImagen(i,f));ir.push(['rId'+(i+1),'image','../media/image'+(i+1)+'.png']);
+  imagenes.push(anclaImagen(i,f,alturaAcumuladaPx));alturaAcumuladaPx+=Math.floor(alto*4/3);ir.push(['rId'+(i+1),'image','../media/image'+(i+1)+'.png']);
   if(i%40===39){onProgress(i+1,rows.length);await pausa();}
  }
  zip.file('xl/worksheets/sheet1.xml',xmlDoc('<worksheet xmlns="'+NS+'" xmlns:r="'+R+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+filas.join('')+'</sheetData><autoFilter ref="A1:'+col(h.length-1)+(rows.length+1)+'"/><drawing r:id="rId1"/></worksheet>'));

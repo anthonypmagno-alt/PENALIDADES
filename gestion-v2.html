@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261218-V18-29-RESUMEN-COMPACTO"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261220-V18-31-EMPLEADO-ENTREGA"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
 <script src="./bridge.js?v=20261218-cola-cedis-v1828"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261218-V18-29-RESUMEN-COMPACTO</title><meta name="app-build" content="20261218-V18-29-RESUMEN-COMPACTO">
+  <title>Gestión de guías V2 · 20261220-V18-31-EMPLEADO-ENTREGA</title><meta name="app-build" content="20261220-V18-31-EMPLEADO-ENTREGA">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -745,7 +745,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.29 <span class="build-stamp" id="buildStamp">Edición 20261218-V18-29-RESUMEN-COMPACTO</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.31 <span class="build-stamp" id="buildStamp">Edición 20261220-V18-31-EMPLEADO-ENTREGA</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -2976,7 +2976,7 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     return String(tipo||"").split(/\n\s*\n/).map(bloque=>{const lineas=bloque.split(/\n+/).map(v=>v.trim()).filter(Boolean);if(!lineas.length)return "";return `<div class="type-block"><div class="type-title">${esc(lineas[0])}</div>${lineas[1]?`<span class="type-value">${esc(lineas[1])}</span>`:""}${lineas.slice(2).map(v=>`<span class="type-detail">${esc(v)}</span>`).join("")}</div>`;}).join("");
   }
 
-  function formatearUltimaActualizacion(x){const fechaLeida=fechaEscaneoValida(fechaOperacionVisibleV2(x)),fecha=fechaLeida?formatearFechaExcel(fechaLeida):String(fechaOperacionVisibleV2(x)||"").trim(),escaneo=String(x.tipoTrackBreakV2||x.tipoEscaneoReciente||"").trim(),repartidor=empleadoEntregaVisible(x,"repartidor");return `${fecha?`<div class="update-date">${esc(fecha)}</div>`:'<div class="update-empty">Sin fecha de actualización</div>'}${escaneo?`<span class="update-scan">${esc(escaneo)}</span>`:'<span class="update-scan update-empty">Sin tipo de escaneo</span>'}<span class="update-driver"><b>Repartidor:</b> ${esc(estadoSinEmpleadoEntrega(x.tipoEscaneoExportacion)?"":(repartidor||"Sin dato"))}</span>${bloqueEscaneoExportacion(x)}`;}
+  function formatearUltimaActualizacion(x,incluirRepartidor=true){const fechaLeida=fechaEscaneoValida(fechaOperacionVisibleV2(x)),fecha=fechaLeida?formatearFechaExcel(fechaLeida):String(fechaOperacionVisibleV2(x)||"").trim(),escaneo=String(x.tipoTrackBreakV2||x.tipoEscaneoReciente||"").trim(),repartidor=empleadoEntregaVisible(x,"repartidor");return `${fecha?`<div class="update-date">${esc(fecha)}</div>`:'<div class="update-empty">Sin fecha de actualización</div>'}${escaneo?`<span class="update-scan">${esc(escaneo)}</span>`:'<span class="update-scan update-empty">Sin tipo de escaneo</span>'}${incluirRepartidor?`<span class="update-driver"><b>Repartidor:</b> ${esc(estadoSinEmpleadoEntrega(x.tipoEscaneoExportacion)?"":(repartidor||"Sin dato"))}</span>`:""}${bloqueEscaneoExportacion(x)}`;}
 
   function formatearDestinoGestion(x){return `<div><b>Departamento:</b> ${esc(x.dpto||"")}</div><div><b>Provincia:</b> ${esc(x.prov||"")}</div><div><b>Distrito:</b> ${esc(x.dsto||"")}</div>`;}
   function claveComentarioDetalle(comentario){return String(comentario||"").normalize("NFC").trim().replace(/\s+/g," ").toLocaleLowerCase("es");}
@@ -3952,7 +3952,7 @@ function limpiarFiltros(){const filtroDescarga=document.getElementById("fDescarg
   function copiarGuia(guia){const texto=String(guia||"").trim();if(!texto){toast("No existe una guía para copiar.",false);return;}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(texto).then(()=>toast("Guía "+texto+" copiada.",true)).catch(()=>copiarGuiaAlternativo(texto));return;}copiarGuiaAlternativo(texto);}
   function copiarGuiaAlternativo(texto){const campo=document.createElement("textarea");campo.value=texto;campo.setAttribute("readonly","");campo.style.position="fixed";campo.style.opacity="0";document.body.appendChild(campo);campo.select();campo.setSelectionRange(0,texto.length);let copiado=false;try{copiado=document.execCommand("copy");}catch(e){copiado=false;}document.body.removeChild(campo);toast(copiado?"Guía "+texto+" copiada.":"No se pudo copiar la guía.",copiado);}
   function salir(){if(guardadoFuentesEnCurso)return toast('Hay una publicación en curso. Finalízala antes de cerrar sesión.',false);const enlaceCentro=document.getElementById("tabCoberturaCentro");if(enlaceCentro)enlaceCentro.hidden=true;const calendario=document.getElementById("calendarioFrame");if(calendario){calendario.src="about:blank";delete calendario.dataset.loaded;}const t=token,clave=claveBorradoresRevision();try{if(clave)sessionStorage.removeItem(clave);}catch(e){}borradoresRevision.clear();borradoresRevisionUsuario="";limpiarSesion();google.script.run.cerrarSesion(t);mostrarLogin();}
-  function limpiarSesion(){soloVencenHoyV2=false;actualizarBotonVencenHoyV2();fueraResumenMatrizTrasGuardar=null;descargaPdvCargaSecuencia++;descargaPdvPorGuia=new Map();cancelarRegionesFuente();token="";sesion=null;reiniciarGuiasFueraResumen();sessionStorage.removeItem("tokenGuiasSupabaseReplica");limpiarArchivoExcel(true);}
+  function limpiarSesion(){cerrarDetalleSeleccionadoGestion();soloVencenHoyV2=false;actualizarBotonVencenHoyV2();fueraResumenMatrizTrasGuardar=null;descargaPdvCargaSecuencia++;descargaPdvPorGuia=new Map();cancelarRegionesFuente();token="";sesion=null;reiniciarGuiasFueraResumen();sessionStorage.removeItem("tokenGuiasSupabaseReplica");limpiarArchivoExcel(true);}
   function mostrarLoading(si,texto){document.getElementById("loadingText").textContent=texto||"Procesando...";document.getElementById("loading").style.display=si?"flex":"none";}
   function manejarError(e){mostrarLoading(false);const t=errorTexto(e);toast(t,false);if(/sesión|sesion/i.test(t)){limpiarSesion();mostrarLogin();}}
   function toast(texto,ok){const e=document.getElementById("toast");e.textContent=texto;e.className="toast "+(ok?"ok":"bad");e.style.display="block";clearTimeout(e._timer);e._timer=setTimeout(()=>e.style.display="none",4200);}
@@ -4083,26 +4083,88 @@ function crearContenidoImpresionQr(grupos){
 }
 
 let preparandoDetalleGestion=false;
+let detalleExportable=null,detalleExportControl=null,detalleDescargaUrl=null;
+function identidadDetalleGestion(){return {token,usuario:String(sesion?.usuario||''),rol:sesion?.rol};}
+function coincideIdentidadDetalle(id){return !!(id?.token&&id.token===token&&id.usuario===String(sesion?.usuario||'')&&id.rol===sesion?.rol);}
+function textoDetalleGestion(html){
+ const plantilla=document.createElement('template');plantilla.innerHTML=html;
+ const partes=[];const recorrer=n=>{
+  if(n.nodeType===3){partes.push(n.textContent);return;}
+  const bloque=n.nodeName==='DIV'||n.nodeName==='P'||n.nodeName==='BR'||n.classList?.contains('update-scan')||n.classList?.contains('update-driver')||n.classList?.contains('export-scan');
+  if(bloque)partes.push('\n');n.childNodes.forEach(recorrer);if(bloque)partes.push('\n');
+ };plantilla.content.childNodes.forEach(recorrer);
+ return partes.join('').replace(/\n[ \t]*\n+/g,'\n').trim();
+}
+function cerrarDetalleSeleccionadoGestion(){
+ detalleExportControl?.abort();detalleExportable=null;
+ if(detalleDescargaUrl){URL.revokeObjectURL(detalleDescargaUrl);detalleDescargaUrl=null;}
+ const modal=document.getElementById('detalleGestionModal');if(modal)modal.style.display='none';
+ const frame=document.getElementById('detalleGestionPreview');if(frame)frame.srcdoc='';
+ const zip=document.getElementById('btnZipDetalleGestion');if(zip)zip.style.display='none';
+}
+function actualizarBotonesDetalleGestion(){
+ const zip=document.getElementById('btnZipDetalleGestion'),excel=document.getElementById('btnExcelDetalleGestion'),cancel=document.getElementById('btnCancelarDetalleGestion');
+ const valido=!!detalleExportable&&coincideIdentidadDetalle(detalleExportable.identidad),ocupado=!!detalleExportControl;
+ zip.style.display=valido&&sesion?.rol==='ADMINISTRADOR'?'':'none';zip.disabled=!valido||ocupado;
+ excel.disabled=!valido||ocupado;cancel.style.display=ocupado?'':'none';
+}
+function descargarArchivoDetalleGestion(bytes,nombre,tipo){
+ if(detalleDescargaUrl)URL.revokeObjectURL(detalleDescargaUrl);
+ detalleDescargaUrl=URL.createObjectURL(new Blob([bytes],{type:tipo}));const a=document.createElement('a');a.href=detalleDescargaUrl;a.download=nombre;document.body.appendChild(a);a.click();a.remove();
+}
+async function exportarDetalleSeleccionadoGestion(formato){
+ if(detalleExportControl)return;
+ const datos=detalleExportable,esZip=formato==='zip';
+ if(!datos||!coincideIdentidadDetalle(datos.identidad)){toast('Vuelve a abrir el detalle seleccionado.',false);return;}
+ if(esZip&&sesion?.rol!=='ADMINISTRADOR'){toast('El ZIP por PDV es exclusivo del administrador.',false);return;}
+ const estado=document.getElementById('estadoExportacionDetalleGestion'),control=new AbortController();
+ detalleExportControl=control;actualizarBotonesDetalleGestion();estado.textContent='Preparando '+(esZip?'PDF y Excel por PDV':'Excel')+'…';
+ const verificar=()=>{if(control.signal.aborted||detalleExportable!==datos||!coincideIdentidadDetalle(datos.identidad)||(esZip&&sesion?.rol!=='ADMINISTRADOR'))throw Error('Exportación cancelada o sesión modificada.');};
+ try{
+  if(esZip){const validacion=await rpcFuentesGuardar('obtenerSesion',datos.identidad.token);verificar();if(!validacion?.ok||validacion.rol!=='ADMINISTRADOR')throw Error('El ZIP requiere una sesión activa de administrador.');}
+  const {crearExcelDetalle,generarZipDetalle}=await import('./detalle-exportacion.js?v=1831');verificar();
+  const partesFecha=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));const fecha=partesFecha.year+'-'+partesFecha.month+'-'+partesFecha.day;
+  const opciones={principal:datos.principal,signal:control.signal,portada:leerPortadaPdf()?.imagen||null};
+  if(esZip){
+   const r=await generarZipDetalle(datos.filas,{...opciones,onProgress:p=>{verificar();estado.textContent=p.format==='ZIP'?'Comprimiendo archivos…':p.pdv+' · '+p.format+' · '+p.done+'/'+p.total+' guías · PDV '+p.index+'/'+p.count;}});
+   verificar();descargarArchivoDetalleGestion(r.bytes,'Detalle_PDV_PDF_Excel_'+fecha+'.zip','application/zip');estado.textContent=r.pdvs+' PDF + '+r.pdvs+' Excel · '+r.total+' guías seleccionadas.';
+  }else{
+   const bytes=await crearExcelDetalle(datos.filas,{...opciones,onProgress:(n,total)=>{verificar();estado.textContent='Excel · '+n+'/'+total+' guías';}});
+   verificar();descargarArchivoDetalleGestion(bytes,'Detalle_guias_seleccionadas_'+fecha+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');estado.textContent='Excel generado · '+datos.filas.length+' guías seleccionadas.';
+  }
+ }catch(e){if(detalleExportable===datos){estado.textContent=control.signal.aborted?'Exportación cancelada.':errorTexto(e);if(!control.signal.aborted)toast('No se pudo exportar: '+errorTexto(e),false);}}
+ finally{detalleExportControl=null;actualizarBotonesDetalleGestion();}
+}
+
 async function verDetalleSeleccionadoGestion(){
- if(preparandoDetalleGestion)return;
+ if(preparandoDetalleGestion||detalleExportControl)return;
+ const identidad=identidadDetalleGestion();if(!identidad.token)return;
  const vistos=new Set(),registros=guias.filter(x=>{const k=claveGuiaExcel(x.guia);if(!seleccionadas.has(Number(x.fila))||!k||vistos.has(k))return false;vistos.add(k);return true;}).map(x=>({...x}));
  if(!registros.length){toast('Seleccione al menos una guía.',false);return;}
  if(typeof QRCode==='undefined'){toast('No se pudo cargar el generador QR.',false);return;}
- preparandoDetalleGestion=true;mostrarLoading(true,'Preparando detalle y códigos QR...');
+ cerrarDetalleSeleccionadoGestion();preparandoDetalleGestion=true;mostrarLoading(true,'Preparando detalle y códigos QR...');
  try{
   const grupos=new Map();
-  registros.forEach(x=>{const pdv=String(x.pdv||'').trim()||'SIN PDV';if(!grupos.has(pdv))grupos.set(pdv,{cantidad:0,filas:[]});grupos.get(pdv).cantidad++;});
+  registros.forEach(x=>{const pdv=String(x.pdv||'').trim()||'SIN PDV';if(!grupos.has(pdv))grupos.set(pdv,{cantidad:0,filas:[],exportables:[]});grupos.get(pdv).cantidad++;});
   for(let i=0;i<registros.length;i++){
    const x=registros[i],qr=document.createElement('div');
    new QRCode(qr,{text:String(x.guia),width:220,height:220,correctLevel:QRCode.CorrectLevel.H});
    const imagen=obtenerImagenQrImpresion(qr);
-   const comentarioPrincipal=sesion?.rol==='PDV'?x.comentarioEncargadoPDV:x.comentario;
-   grupos.get(String(x.pdv||'').trim()||'SIN PDV').filas.push('<tr><td class="qr"><img src="'+esc(imagen)+'" alt="QR '+esc(x.guia)+'"></td><td><b>'+esc(x.guia)+'</b></td><td>'+esc(x.encargado||'')+'</td><td>'+formatearDestinoGestion(x)+'</td><td class="multiline">'+esc(x.tipo||'')+'</td><td>'+formatearUltimaActualizacion(x)+'</td><td class="multiline">'+esc(comentarioPrincipal||'')+'</td><td class="multiline">'+esc(x.comentarioGestionEncargado||'')+'</td></tr>');
+   const qrCanvas=qr.querySelector('canvas');let imagenExportacion=imagen;if(qrCanvas){const padded=document.createElement('canvas'),margen=44;padded.width=qrCanvas.width+2*margen;padded.height=qrCanvas.height+2*margen;const ctx=padded.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,padded.width,padded.height);ctx.drawImage(qrCanvas,margen,margen);imagenExportacion=padded.toDataURL('image/png');}
+   if(!coincideIdentidadDetalle(identidad))throw Error('La sesión cambió.');
+   const comentarioPrincipal=identidad.rol==='PDV'?x.comentarioEncargadoPDV:x.comentario;
+   const pdv=String(x.pdv||'').trim()||'SIN PDV',grupo=grupos.get(pdv),empleadoEntrega=empleadoEntregaVisible(x,'repartidor'),destino=formatearDestinoGestion(x),actualizacion=formatearUltimaActualizacion(x,false);
+   grupo.exportables.push({pdv,imagen:imagenExportacion,guia:String(x.guia),encargado:String(x.encargado||''),empleadoEntrega,destino:textoDetalleGestion(destino),tipo:String(x.tipo||''),actualizacion:textoDetalleGestion(actualizacion),comentario:String(comentarioPrincipal||''),comentarioGestion:String(x.comentarioGestionEncargado||'')});
+   grupo.filas.push('<tr><td class="qr"><img src="'+esc(imagen)+'" alt="QR '+esc(x.guia)+'"></td><td><b>'+esc(x.guia)+'</b></td><td>'+esc(x.encargado||'')+'</td><td>'+esc(empleadoEntrega)+'</td><td>'+destino+'</td><td class="multiline">'+esc(x.tipo||'')+'</td><td>'+actualizacion+'</td><td class="multiline">'+esc(comentarioPrincipal||'')+'</td><td class="multiline">'+esc(x.comentarioGestionEncargado||'')+'</td></tr>');
    if(i%30===29)await new Promise(r=>setTimeout(r,0));
   }
   const comentarioPrincipalTitulo=sesion?.rol==='PDV'?'COMENTARIO DEL PDV':'COMENTARIO ADMINISTRADOR';
-  const tablas=[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})).map(([pdv,grupo])=>'<table><colgroup><col style="width:10%"><col style="width:9%"><col style="width:9%"><col style="width:12%"><col style="width:9%"><col style="width:17%"><col style="width:16%"><col style="width:18%"></colgroup><thead><tr class="pdv-heading"><th colspan="8">PDV: '+esc(pdv)+' · '+grupo.cantidad+' guías seleccionadas</th></tr><tr><th>QR</th><th>GUÍA</th><th>ENCARGADO</th><th>DESTINO<br>Departamento · Provincia · Distrito</th><th>TIPO</th><th>ÚLTIMA ACTUALIZACIÓN Y ESCANEO MÁS RECIENTE</th><th>'+comentarioPrincipalTitulo+'</th><th>COMENTARIO DE GESTIÓN · ENCARGADO</th></tr></thead><tbody>'+grupo.filas.join('')+'</tbody></table>').join('');
+  const tablas=[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})).map(([pdv,grupo])=>'<table><colgroup><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:9%"><col style="width:15%"><col style="width:13%"><col style="width:14%"></colgroup><thead><tr class="pdv-heading"><th colspan="9">PDV: '+esc(pdv)+' · '+grupo.cantidad+' guías seleccionadas</th></tr><tr><th>QR</th><th>GUÍA</th><th>ENCARGADO</th><th>EMPLEADO DE ENTREGA</th><th>DESTINO<br>Departamento · Provincia · Distrito</th><th>TIPO</th><th>ÚLTIMA ACTUALIZACIÓN Y ESCANEO MÁS RECIENTE</th><th>'+comentarioPrincipalTitulo+'</th><th>COMENTARIO DE GESTIÓN · ENCARGADO</th></tr></thead><tbody>'+grupo.filas.join('')+'</tbody></table>').join('');
   const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Detalle de guías seleccionadas</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{font:9px Arial,sans-serif;color:#172033;margin:0}h1{font-size:16px}p{margin:5px 0 12px}table{width:100%;table-layout:fixed;border-collapse:collapse}table{margin-bottom:12px}thead{display:table-header-group}.pdv-heading th{background:#dbeafe;color:#153e67;font-size:12px;padding:8px}.pdv-heading{break-after:avoid;page-break-after:avoid}th{background:#e2e8f0;text-align:left;font-size:9px}th,td{border:1px solid #94a3b8;padding:5px;vertical-align:top;overflow-wrap:anywhere}tr{break-inside:avoid;page-break-inside:avoid}td.qr{text-align:center}img{width:24mm;height:24mm;max-width:100%;object-fit:contain}.multiline{white-space:pre-wrap}.update-scan,.update-driver{display:block;margin-top:4px}.export-scan{color:#15803d;border-top:1px solid #bbf7d0;margin-top:6px;padding-top:4px}th,.export-scan{print-color-adjust:exact;-webkit-print-color-adjust:exact}</style></head><body><h1>Gestión de guías · detalle seleccionado</h1><p>'+registros.length+' guías · Comentario principal y comentario de gestión del encargado</p>'+tablas+'</body></html>';
+  if(!coincideIdentidadDetalle(identidad))throw Error('La sesión cambió.');
+  detalleExportable={identidad,principal:comentarioPrincipalTitulo,filas:[...grupos.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es',{numeric:true})).flatMap(([,g])=>g.exportables)};
+  document.getElementById('estadoExportacionDetalleGestion').textContent='';
+  actualizarBotonesDetalleGestion();
   document.getElementById('detalleGestionPreview').srcdoc=aplicarPortadaPdf(html);
   actualizarControlesPortada();
   document.getElementById('detalleGestionModal').style.display='flex';
@@ -4424,7 +4486,7 @@ function toggleCargaOperativa(){
  const oculto=contenido.classList.toggle('hidden');boton.textContent=oculto?'Mostrar carga':'Ocultar carga';boton.setAttribute('aria-expanded',String(!oculto));
 }
 </script>
-<div id="excelQrModal" class="modal" onclick="if(event.target===this)this.style.display='none'"><div class="modal-card" style="width:min(1700px,98vw);max-height:90vh;overflow:auto"><button class="secondary" onclick="document.getElementById('excelQrModal').style.display='none'">Cerrar</button><button type="button" class="secondary" onclick="imprimirGuiasSeleccionadasExcel()">Generar PDF: penalidades y QR</button><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><h3>Guías seleccionadas</h3><div id="excelQrGroups"></div></div></div><div id="detalleGestionModal" class="modal" onclick="if(event.target===this)this.style.display='none'"><div class="modal-card" style="width:98vw;max-width:1500px"><button class="secondary" onclick="document.getElementById('detalleGestionModal').style.display='none'">Cerrar</button> <button class="success" onclick="imprimirDetalleSeleccionadoGestion()">Imprimir / Guardar PDF</button><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><p>Detalle de la selección activa. Se muestran los comentarios guardados.</p><iframe id="detalleGestionPreview" title="Vista previa del detalle seleccionado" style="width:100%;height:72vh;border:1px solid #cbd5e1;background:white"></iframe></div></div><div id="v16UsersModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="v16UsersTitle" style="display:none">
+<div id="excelQrModal" class="modal" onclick="if(event.target===this)this.style.display='none'"><div class="modal-card" style="width:min(1700px,98vw);max-height:90vh;overflow:auto"><button class="secondary" onclick="document.getElementById('excelQrModal').style.display='none'">Cerrar</button><button type="button" class="secondary" onclick="imprimirGuiasSeleccionadasExcel()">Generar PDF: penalidades y QR</button><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><h3>Guías seleccionadas</h3><div id="excelQrGroups"></div></div></div><div id="detalleGestionModal" class="modal" onclick="if(event.target===this)cerrarDetalleSeleccionadoGestion()"><div class="modal-card" style="width:98vw;max-width:1500px"><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px"><button class="secondary" onclick="cerrarDetalleSeleccionadoGestion()">Cerrar</button> <button class="success" onclick="imprimirDetalleSeleccionadoGestion()">Imprimir / Guardar PDF</button><button id="btnExcelDetalleGestion" type="button" class="success" onclick="exportarDetalleSeleccionadoGestion('excel')" disabled>Descargar Excel</button><button id="btnZipDetalleGestion" type="button" class="secondary" style="display:none" onclick="exportarDetalleSeleccionadoGestion('zip')" disabled>ZIP por PDV · PDF + Excel</button><button id="btnCancelarDetalleGestion" type="button" class="secondary" style="display:none" onclick="detalleExportControl?.abort()">Cancelar exportación</button></div><div id="estadoExportacionDetalleGestion" role="status" aria-live="polite" style="margin-top:5px;color:#153e67;font-size:12px"></div><div class="portada-pdf-controles" style="padding:10px;margin:10px 0;background:#f1f5f9;border-radius:6px"><label style="display:inline-block">Cargar / cambiar portada <input type="file" accept="image/png,image/jpeg,image/webp" onchange="cargarPortadaPdf(event)"></label> <button type="button" class="secondary" onclick="quitarPortadaPdf()">Quitar portada</button><p class="portada-pdf-estado"></p><img hidden="" alt="Vista previa de portada" style="max-width:180px;max-height:100px;object-fit:contain"></div><p>Detalle de la selección activa. Se muestran los comentarios guardados.</p><iframe id="detalleGestionPreview" title="Vista previa del detalle seleccionado" style="width:100%;height:72vh;border:1px solid #cbd5e1;background:white"></iframe></div></div><div id="v16UsersModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="v16UsersTitle" style="display:none">
  <div class="modal-card" style="width:min(1000px,96vw);max-width:1000px;max-height:92vh;overflow:auto;text-align:left">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:16px"><h3 id="v16UsersTitle">Administración de usuarios</h3><button id="v16UsersClose" type="button" class="secondary">Cerrar</button></div>
   <form id="v16NewUserForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:18px 0">

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261223-V18-34-MUNICIPIO-DESCARGA-OPCIONAL"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261223-V18-35-OPTIMIZACION-RESUMEN"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
 <script src="./bridge.js?v=20261223-municipio-v1834"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261223-V18-34-MUNICIPIO-DESCARGA-OPCIONAL</title><meta name="app-build" content="20261223-V18-34-MUNICIPIO-DESCARGA-OPCIONAL">
+  <title>Gestión de guías V2 · 20261223-V18-35-OPTIMIZACION-RESUMEN</title><meta name="app-build" content="20261223-V18-35-OPTIMIZACION-RESUMEN">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -742,7 +742,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.34 <span class="build-stamp" id="buildStamp">Edición 20261223-V18-34-MUNICIPIO-DESCARGA-OPCIONAL</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.35 <span class="build-stamp" id="buildStamp">Edición 20261223-V18-35-OPTIMIZACION-RESUMEN</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -1038,7 +1038,7 @@ JPE000033816809"></textarea><div><button type="button" onclick="aplicarListaGuia
   let filasPermitidasResumen = new Set();
   let filasVisiblesSeleccion = new Set();
   // Evita crear miles de controles <select>, <textarea> y botones en un solo clic.
-  const TAMANO_PAGINA_DETALLE = 150;
+  const TAMANO_PAGINA_DETALLE = 75;
   const UMBRAL_GRUPOS_RESUMEN_COMPACTO = 350;
   const pdvsComentarioAbiertosCompacto = new Set();
   let referenciaFiltradasDetalle = null, guiasDetalleRenderizadas = 0;
@@ -2589,11 +2589,9 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
   }
   // Un mismo número de guía puede estar asociado a varios PDV; el Excel y el
   // resumen de subtipos usarán los PDV seleccionados, nunca uno externo al filtro.
-  function pdvsEnAlcanceSeleccionado(x){
-    const seleccion=pdvsSeleccionadosResumen();
-    const activas=seleccionesResumen();
+  function pdvsEnAlcanceSeleccionado(x,seleccion=pdvsSeleccionadosResumen(),activas=seleccionesResumen()){
     if(activas.length&&activas.every(s=>esColaInformativaV1827(s.categoria))){
-      const casos=(x?.casosResumen||[]).filter(c=>esColaInformativaV1827(c.categoria)&&(!seleccion.size||seleccion.has(clavePdvVenceV2(c.pdv)))&&activas.some(s=>s.categoria===c.categoria&&(!s.pdv||clavePdvVenceV2(s.pdv)===clavePdvVenceV2(c.pdv))&&(!Array.isArray(s.pdvs)||s.pdvs.some(p=>clavePdvVenceV2(p)===clavePdvVenceV2(c.pdv)))));
+      const casos=(x?.casosResumen||[]).filter(c=>esColaInformativaV1827(c.categoria)&&(!seleccion.size||seleccion.has(clavePdvVenceV2(c.pdv)))&&activas.some(s=>s.categoria===c.categoria&&(!s.pdv||(s.pdvClave??clavePdvVenceV2(s.pdv))===clavePdvVenceV2(c.pdv))&&(s.pdvsClaves?s.pdvsClaves.has(clavePdvVenceV2(c.pdv)):!Array.isArray(s.pdvs)||s.pdvs.some(p=>clavePdvVenceV2(p)===clavePdvVenceV2(c.pdv)))));
       return [...new Set(casos.map(c=>String(c.pdv||'')))];
     }
     if(!seleccion.size)return [String(x?.pdv||'')];
@@ -2697,14 +2695,14 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
   }
 
   function construirResumenGuiasCliente(registros,filtros=prepararFiltrosGuiaResumen()){
-    const acumulado={},vistos=new Set(),meta={};
+    const acumulado={},vistos=new Set(),meta={},umbralInfo=leerUmbralEnCola(),ahoraInfo=Date.now();
     (resumenBase.filas||[]).forEach(x=>meta[String(x.pdv||"")]=x);
     registros.forEach(x=>{
       const guia=normalizarLocal(x.guia),casos=Array.isArray(x.casosResumen)?x.casosResumen:[];
     casos.forEach(c=>{
         if(!cumpleAlcanceCasoResumenV1824(x,c,filtros))return;
         const pdv=String(c.pdv||"").trim().toUpperCase().replace(/\.PDV$/i,""),categoria=String(c.categoria||""),clave=pdv+"|"+categoria+"|"+guia;
-        if(!pdv||!categoria||!guia||vistos.has(clave))return;if(esColaInformativaV1827(categoria)&&!coincideUmbralEnCola(x))return;vistos.add(clave);
+        if(!pdv||!categoria||!guia||vistos.has(clave))return;if(esColaInformativaV1827(categoria)&&!coincideUmbralEnCola(x,umbralInfo,ahoraInfo))return;vistos.add(clave);
         const m=meta[pdv]||{};
         if(!acumulado[pdv])acumulado[pdv]=nuevoAcumuladoResumen(pdv,c.area??m.area??x.area,c.region??m.region??x.region);
         acumulado[pdv][categoria]=Number(acumulado[pdv][categoria]||0)+1;if(!["brechaMenor48EnPDV","brechaMenor48NoLlegado","enColaLarga","enColaLargaDevuelto"].includes(categoria))acumulado[pdv]._guias.add(guia);
@@ -2823,7 +2821,7 @@ function actualizarSeleccionResumenLigera(){
     ?celdaResumenGrupoSeleccionada(c.dataset.resumenGrupo,categoria)
     :celdaResumenSeleccionada(c.dataset.resumenPdv||"",categoria);
   c.classList.toggle("summary-selected",activo);
-  c.setAttribute('aria-pressed',String(activo));
+  if(c.getAttribute('aria-pressed')!==String(activo))c.setAttribute('aria-pressed',String(activo));
  });
  body.querySelectorAll("tr.brecha-data-row, tr:not(.region-heading):not(.area-heading-nested):not(.area-subtotal-nested):not(.region-subtotal)").forEach(tr=>{
   const celda=tr.querySelector("td[data-resumen-pdv]");if(celda)tr.classList.toggle("summary-row-active",filaResumenSeleccionada(celda.dataset.resumenPdv||""));
@@ -2831,7 +2829,7 @@ function actualizarSeleccionResumenLigera(){
 }
 function limpiarFiltroResumen(desplazar){
  if(soloVencenHoyV2){soloVencenHoyV2=false;actualizarBotonVencenHoyV2();aplicarFiltrosResumen();}
- filtroResumenActivo=null;actualizarChipResumen();renderResumen();filtrar();
+ filtroResumenActivo=null;actualizarChipResumen();actualizarSeleccionResumenLigera();filtrar();
  if(desplazar)document.getElementById('detalleGuiasPanel').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function actualizarChipResumen(){
@@ -2841,9 +2839,17 @@ function actualizarChipResumen(){
  if(grupo){const texto=document.createElement('span');texto.textContent='PDV '+(grupo.pdv||'SIN PDV')+' · Comentario administrador: '+(grupo.comentario||'Sin comentario del administrador')+' · '+[grupo.subcampo1,grupo.subcampo2].filter(Boolean).join(' → ');chip.append(texto);const limpiar=document.createElement('button');limpiar.type='button';limpiar.textContent='Quitar comentario';limpiar.onclick=()=>limpiarFiltroComentarioJerarquia(false);chip.append(limpiar);}
  if(seleccion.length||grupo){const ver=document.createElement('button');ver.type='button';ver.textContent='Ver detalle';ver.onclick=()=>document.getElementById('detalleGuiasPanel').scrollIntoView({behavior:'smooth',block:'start'});chip.append(ver);}
 }
-function coincideFiltroResumen(x){if(soloVencenHoyV2&&!guiaVenceHoyVisibleV2(x))return false;return perteneceSeleccionPdv(x)&&(!seleccionesResumen().length||seleccionesResumen().some(s=>coincideFiltroResumenIndividual(x,s)));}
+// V18.35: leer filtros y preparar las claves de los grupos una sola vez por pasada.
+function prepararSeleccionResumenV1835(){
+ const activas=seleccionesResumen().map(s=>({...s,pdvClave:s.pdv?clavePdvVenceV2(s.pdv):"",pdvsClaves:Array.isArray(s.pdvs)?new Set(s.pdvs.map(clavePdvVenceV2)):null}));
+ return {pdvs:pdvsSeleccionadosResumen(),activas,filtros:filtrosCasosResumenV1824||prepararFiltrosGuiaResumen(),umbral:leerUmbralEnCola(),ahora:Date.now()};
+}
+function coincideFiltroResumen(x,contexto=prepararSeleccionResumenV1835()){
+ if(soloVencenHoyV2&&!guiaVenceHoyVisibleV2(x))return false;
+ return perteneceSeleccionPdv(x,contexto.pdvs)&&(!contexto.activas.length||contexto.activas.some(s=>coincideFiltroResumenIndividual(x,s,contexto)));
+}
 
-function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;if(!filasPermitidasResumen.has(Number(x.fila)))return false;const casos=Array.isArray(x.casosResumen)?x.casosResumen:[],pdv=seleccion.pdv,categoria=seleccion.categoria,criticas=["h720NoDevuelto","h720PorDevolver","mayor144EnPDV","mayor144NoLlegado"],preventivasCriticas=CATEGORIAS_PREVENTIVO_CRITICO_V2;const filtros=filtrosCasosResumenV1824||prepararFiltrosGuiaResumen();return casos.some(c=>{if(!cumpleAlcanceCasoResumenV1824(x,c,filtros))return false;if(pdv&&clavePdvVenceV2(c.pdv)!==clavePdvVenceV2(pdv))return false;if(Array.isArray(seleccion.pdvs)&&!seleccion.pdvs.some(p=>clavePdvVenceV2(p)===clavePdvVenceV2(c.pdv)))return false;const tipo=String(c.categoria||"");if(soloVencenHoyV2&&!coincideVenceHoyV2(x,c))return false;if(!categoria)return true;if(categoria==="totalCasos"||categoria==="guiasUnicas")return !["enColaLarga","enColaLargaDevuelto","brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(tipo);if(esColaInformativaV1827(categoria))return tipo===categoria&&coincideUmbralEnCola(x);if(categoria==="totalCritico")return criticas.includes(tipo);if(categoria==="totalPreventivoCritico")return preventivasCriticas.includes(tipo);if(categoria===CATEGORIA_VENCE_HOY_V2)return coincideVenceHoyV2(x,c);return tipo===categoria||(categoria==="mayor144NoLlegado"&&tipo==="brecha144a168NoLlegado");});}
+function coincideFiltroResumenIndividual(x,seleccion,contexto){if(!seleccion)return true;if(!filasPermitidasResumen.has(Number(x.fila)))return false;const casos=Array.isArray(x.casosResumen)?x.casosResumen:[],pdv=seleccion.pdv,categoria=seleccion.categoria,criticas=["h720NoDevuelto","h720PorDevolver","mayor144EnPDV","mayor144NoLlegado"],preventivasCriticas=CATEGORIAS_PREVENTIVO_CRITICO_V2;const filtros=contexto?.filtros||filtrosCasosResumenV1824||prepararFiltrosGuiaResumen(),pdvClave=seleccion.pdvClave??(pdv?clavePdvVenceV2(pdv):""),pdvsClaves=seleccion.pdvsClaves??(Array.isArray(seleccion.pdvs)?new Set(seleccion.pdvs.map(clavePdvVenceV2)):null);return casos.some(c=>{const cPdv=clavePdvVenceV2(c.pdv);if(pdv&&cPdv!==pdvClave)return false;if(pdvsClaves&&!pdvsClaves.has(cPdv))return false;if(!cumpleAlcanceCasoResumenV1824(x,c,filtros))return false;const tipo=String(c.categoria||"");if(soloVencenHoyV2&&!coincideVenceHoyV2(x,c))return false;if(!categoria)return true;if(categoria==="totalCasos"||categoria==="guiasUnicas")return !["enColaLarga","enColaLargaDevuelto","brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(tipo);if(esColaInformativaV1827(categoria))return tipo===categoria&&coincideUmbralEnCola(x,contexto?.umbral,contexto?.ahora);if(categoria==="totalCritico")return criticas.includes(tipo);if(categoria==="totalPreventivoCritico")return preventivasCriticas.includes(tipo);if(categoria===CATEGORIA_VENCE_HOY_V2)return coincideVenceHoyV2(x,c);return tipo===categoria||(categoria==="mayor144NoLlegado"&&tipo==="brecha144a168NoLlegado");});}
 
   function abrirComentario(pdv){const x=(resumen.filas||[]).find(r=>r.pdv===pdv);if(!x)return;document.getElementById("commentModal").dataset.pdv=pdv;document.getElementById("commentText").value=x.comentario||"";const soloLectura=sesion?.rol!=="ADMINISTRADOR";document.getElementById("commentText").readOnly=soloLectura;document.getElementById("btnSaveComment").hidden=soloLectura;aplicarIdiomaModalComentario();document.getElementById("commentModal").style.display="flex";setTimeout(()=>document.getElementById("commentText").focus(),50);}
   function cerrarComentario(){document.getElementById("commentModal").style.display="none";}
@@ -2979,9 +2985,10 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     const minDiasCola=leerDiasMinimosColaResumen(),ahoraColaMs=Date.now(),areasEntregaResumen=new Set(valoresMulti("sAreaEntrega"));
     const minDiasDescarga=leerMinDiasDescargaPdv(),ahoraDescarga=minDiasDescarga!==null?Date.now():0;
     const q=document.getElementById("buscar").value.trim().toLowerCase(),areas=valoresMulti("fArea"),encargados=valoresMulti("fEncargado"),pdvs=valoresMulti("fPdv"),estados=valoresMulti("fEstado"),comentarios=valoresMulti("fComentario"),tipos=valoresMulti("fTipo");
-    const mostrarEnCola=seleccionesResumen().some(s=>esColaInformativaV1827(s.categoria));
-    const mostrarBrechaMenor48=seleccionesResumen().some(s=>["brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(s.categoria))||tipos.some(t=>t.includes("<48")||t.includes("INFORMATIVO"));
-    filtradasParaResumenComentario=guias.filter(x=>{const casosV2=Array.isArray(x.casosResumen)?x.casosResumen:[];if(casosV2.length&&casosV2.every(c=>["brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(c.categoria))&&!mostrarBrechaMenor48)return false;if(casosV2.length&&casosV2.every(c=>esColaInformativaV1827(c.categoria))&&!mostrarEnCola)return false;const textoTipo=String(x.tipo||"").toUpperCase(),estadoComentario=String(x.comentarioGestionEncargado||"").trim()?"CON COMENTARIO":"SIN COMENTARIO";return coincideListaGuias(x,'gestion')&&(minDiasDescarga===null||(descargaPdvLecturaEstado==='ok'&&(diasDesdeDescargaPdv(x,ahoraDescarga)??-1)>minDiasDescarga))&&cumpleMinDiasColaResumen(x,minDiasCola,ahoraColaMs)&&(!areasEntregaResumen.size||areasEntregaResumen.has(normalizarLocal(x.areaAsignadaEntrega)||"SIN DATO"))&&cumpleEntrada(x)&&cumpleFecha(x)&&(!razonesGestion.size||razonesGestion.has(String(x.ultimaRazonProblema||'').trim()||'SIN DATO'))&&cumpleHoraProblema(x)&&(!estadosExportacionResumen.size||estadosExportacionResumen.has(valorEstadoExportacion(x)))&&(!provinciasDestino.size||provinciasDestino.has(valorDestinoExportacion(x,"dpto")))&&(!ciudadesDestino.size||ciudadesDestino.has(valorDestinoExportacion(x,"prov")))&&(!coloniasDestino.size||coloniasDestino.has(valorDestinoExportacion(x,"dsto")))&&(!escaneosExportacion.length||escaneosExportacion.includes(String(x.tipoEscaneoExportacion||"")))&&(!actualizaciones.length||actualizaciones.includes(estadoActualizacionGuia(x)))&&(!escaneosRecientes.length||escaneosRecientes.includes(String(x.tipoEscaneoReciente||"")))&&(!regionesGestion.length||regionesGestion.includes(String(x.region||"")))&&coincideFiltroResumen(x)&&(!q||String(x.guia).toLowerCase().includes(q))&&(!areas.length||areas.includes(String(x.area||"")))&&(!encargados.length||encargados.includes(String(x.encargado||"")))&&(!pdvs.length||pdvs.includes(String(x.pdv||"")))&&(!estados.length||estados.includes(String(x.estado||"").toUpperCase()))&&(!comentarios.length||comentarios.includes(estadoComentario))&&(!tipos.length||tipos.some(t=>textoTipo.includes(t.toUpperCase())));});
+    const contextoSeleccion=prepararSeleccionResumenV1835();
+    const mostrarEnCola=contextoSeleccion.activas.some(s=>esColaInformativaV1827(s.categoria));
+    const mostrarBrechaMenor48=contextoSeleccion.activas.some(s=>["brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(s.categoria))||tipos.some(t=>t.includes("<48")||t.includes("INFORMATIVO"));
+    filtradasParaResumenComentario=guias.filter(x=>{if(!coincideFiltroResumen(x,contextoSeleccion))return false;const casosV2=Array.isArray(x.casosResumen)?x.casosResumen:[];if(casosV2.length&&casosV2.every(c=>["brechaMenor48EnPDV","brechaMenor48NoLlegado"].includes(c.categoria))&&!mostrarBrechaMenor48)return false;if(casosV2.length&&casosV2.every(c=>esColaInformativaV1827(c.categoria))&&!mostrarEnCola)return false;const textoTipo=String(x.tipo||"").toUpperCase(),estadoComentario=String(x.comentarioGestionEncargado||"").trim()?"CON COMENTARIO":"SIN COMENTARIO";return coincideListaGuias(x,'gestion')&&(minDiasDescarga===null||(descargaPdvLecturaEstado==='ok'&&(diasDesdeDescargaPdv(x,ahoraDescarga)??-1)>minDiasDescarga))&&cumpleMinDiasColaResumen(x,minDiasCola,ahoraColaMs)&&(!areasEntregaResumen.size||areasEntregaResumen.has(normalizarLocal(x.areaAsignadaEntrega)||"SIN DATO"))&&cumpleEntrada(x)&&cumpleFecha(x)&&(!razonesGestion.size||razonesGestion.has(String(x.ultimaRazonProblema||'').trim()||'SIN DATO'))&&cumpleHoraProblema(x)&&(!estadosExportacionResumen.size||estadosExportacionResumen.has(valorEstadoExportacion(x)))&&(!provinciasDestino.size||provinciasDestino.has(valorDestinoExportacion(x,"dpto")))&&(!ciudadesDestino.size||ciudadesDestino.has(valorDestinoExportacion(x,"prov")))&&(!coloniasDestino.size||coloniasDestino.has(valorDestinoExportacion(x,"dsto")))&&(!escaneosExportacion.length||escaneosExportacion.includes(String(x.tipoEscaneoExportacion||"")))&&(!actualizaciones.length||actualizaciones.includes(estadoActualizacionGuia(x)))&&(!escaneosRecientes.length||escaneosRecientes.includes(String(x.tipoEscaneoReciente||"")))&&(!regionesGestion.length||regionesGestion.includes(String(x.region||"")))&&(!q||String(x.guia).toLowerCase().includes(q))&&(!areas.length||areas.includes(String(x.area||"")))&&(!encargados.length||encargados.includes(String(x.encargado||"")))&&(!pdvs.length||pdvs.includes(String(x.pdv||"")))&&(!estados.length||estados.includes(String(x.estado||"").toUpperCase()))&&(!comentarios.length||comentarios.includes(estadoComentario))&&(!tipos.length||tipos.some(t=>textoTipo.includes(t.toUpperCase())));});
     filtradas=filtroComentarioJerarquiaActivo?filtradasParaResumenComentario.filter(coincideFiltroComentarioJerarquia):[...filtradasParaResumenComentario];
     resumenComentarioAgrupadoCache=null;
     filasVisiblesSeleccion=new Set(filtradas.map(x=>Number(x.fila)));
@@ -3010,13 +3017,20 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     });
     return guias.size;
   }
-  function indicadoresCriticosDetalle(filas){return{
-    guiasPreventivas:contarGuiasCriticasDetalle(filas,["h576a600NoDevuelto","h576a600PorDevolver","brecha96a120","brecha96NoLlegado"]),
-    guiasBrechaEnPDV:contarGuiasCriticasDetalle(filas,["mayor144EnPDV"]),
-    guiasBrechaNoLlegados:contarGuiasCriticasDetalle(filas,["mayor144NoLlegado"]),
-    guiasColaLargaNoDevuelto:contarGuiasCriticasDetalle(filas,["h720NoDevuelto"]),
-    guiasColaLargaPorDevolver:contarGuiasCriticasDetalle(filas,["h720PorDevolver"])
-  };}
+  function indicadoresCriticosDetalle(filas){
+    const bolsas={guiasPreventivas:new Set(),guiasBrechaEnPDV:new Set(),guiasBrechaNoLlegados:new Set(),guiasColaLargaNoDevuelto:new Set(),guiasColaLargaPorDevolver:new Set()};
+    const categorias={h576a600NoDevuelto:"guiasPreventivas",h576a600PorDevolver:"guiasPreventivas",brecha96a120:"guiasPreventivas",brecha96NoLlegado:"guiasPreventivas",mayor144EnPDV:"guiasBrechaEnPDV",mayor144NoLlegado:"guiasBrechaNoLlegados",h720NoDevuelto:"guiasColaLargaNoDevuelto",h720PorDevolver:"guiasColaLargaPorDevolver"};
+    for(const x of filas){
+      let guia;
+      for(const c of (Array.isArray(x.casosResumen)?x.casosResumen:[])){
+        if(!Object.prototype.hasOwnProperty.call(categorias,c.categoria))continue;
+        if(guia===undefined)guia=String(x.guia||"").normalize("NFC").trim().toLocaleUpperCase("es");
+        const pdv=String(c.pdv||x.pdv||"").normalize("NFC").trim().toLocaleUpperCase("es");
+        bolsas[categorias[c.categoria]].add((guia||"FILA:"+Number(x.fila))+"|"+pdv);
+      }
+    }
+    return Object.fromEntries(Object.entries(bolsas).map(([k,v])=>[k,v.size]));
+  }
   const CLASIFICACIONES_CRITICAS_COMENTARIO=[
     {categoria:"h720NoDevuelto",etiqueta:"Cola larga crítica en PDV",clase:"queue"},
     {categoria:"h720PorDevolver",etiqueta:"Cola larga crítica por devolver",clase:"queue"},
@@ -3763,8 +3777,8 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     if(!resumenJerarquiaContraido)renderResumenComentarioEncargado();
   }
   function gruposPorPdvComentarioDetalle(filas){
-    const mapa=new Map();
-    filas.forEach(x=>{for(const elegido of pdvsEnAlcanceSeleccionado(x)){const pdv=String(elegido||"SIN PDV").trim()||"SIN PDV",clave="pdv:"+claveComentarioDetalle(pdv);if(!mapa.has(clave))mapa.set(clave,{clave,pdv,filas:[]});mapa.get(clave).filas.push(x);}});
+    const mapa=new Map(),{pdvs:seleccion,activas}=prepararSeleccionResumenV1835();
+    filas.forEach(x=>{for(const elegido of pdvsEnAlcanceSeleccionado(x,seleccion,activas)){const pdv=String(elegido||"SIN PDV").trim()||"SIN PDV",clave="pdv:"+claveComentarioDetalle(pdv);if(!mapa.has(clave))mapa.set(clave,{clave,pdv,filas:[]});mapa.get(clave).filas.push(x);}});
     return [...mapa.values()].map(g=>({...g,...indicadoresCriticosDetalle(g.filas),cantidadGuias:cantidadGuiasUnicasDetalle(g.filas),subtipos:gruposPorSubcampo1Detalle(g.filas)})).sort((a,b)=>a.pdv.localeCompare(b.pdv,"es",{numeric:true}));
   }
   function obtenerResumenComentarioAgrupado(){
@@ -3948,7 +3962,8 @@ function coincideFiltroResumenIndividual(x,seleccion){if(!seleccion)return true;
     try{
       if(!window.XlsxResumenV2||typeof window.XlsxResumenV2.generarLibroDesdeTabla!=="function")throw new Error("No se cargó el generador XLSX actualizado. Reemplace también xlsx-resumen.js en el repositorio.");
       const encabezados=["GUIAS A REVISAR","ENCARGADO","PDV","DEPARTAMENTO","PROVINCIA","DISTRITO","AREA ASIGNADA","FECHA Y HORA DE REVISIÓN","ESTADO DE REVISIÓN","TIPO DE REVISIÓN","COMENTARIO","SE CERRO EL CASO?","TIEMPO DE ENTRADA","ÚLTIMA FECHA Y HORA DE OPERACIÓN","TIPO DE ESCANEO MÁS RECIENTE","COMENTARIO DE GESTIÓN · ENCARGADO","FECHA DEL COMENTARIO DE GESTIÓN"];
-      const filas=filtradas.map(x=>[x.guia,x.encargado,pdvsEnAlcanceSeleccionado(x).join(", "),x.dpto,x.prov,x.dsto,x.area,x.fecha,x.estado,x.tipo,x.comentario,x.cerro,formatearFechaEntradaExcelDescarga(x.tiempoEntradaExportacion),fechaOperacionVisibleV2(x),x.tipoTrackBreakV2||x.tipoEscaneoReciente,x.comentarioGestionEncargado,x.comentarioGestionActualizadoEn]);
+      const {pdvs:seleccionPdvExcel,activas:activasExcel}=prepararSeleccionResumenV1835();
+      const filas=filtradas.map(x=>[x.guia,x.encargado,pdvsEnAlcanceSeleccionado(x,seleccionPdvExcel,activasExcel).join(", "),x.dpto,x.prov,x.dsto,x.area,x.fecha,x.estado,x.tipo,x.comentario,x.cerro,formatearFechaEntradaExcelDescarga(x.tiempoEntradaExportacion),fechaOperacionVisibleV2(x),x.tipoTrackBreakV2||x.tipoEscaneoReciente,x.comentarioGestionEncargado,x.comentarioGestionActualizadoEn]);
       const anchos=[22,24,16,22,22,22,20,23,20,30,44,20,24,26,34,44,25];
       const resumenCriticoPorPdv=construirResumenCriticoComentarioPorPdv();document.querySelectorAll("#resumenBody tr[data-excel-pdv]").forEach(fila=>{const celda=fila.querySelector(".comment-col");if(celda)celda.dataset.excelCriticalSummary=textoResumenCriticoComentarioExcel(resumenCriticoPorPdv.get(clavePdvCriticoComentario(fila.dataset.excelPdv))||[]);});
       const bytes=window.XlsxResumenV2.generarLibroDesdeTabla(tabla,{encabezados,filas,anchos},construirResumenComentarioExcel()),blob=new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -4433,8 +4448,10 @@ function limpiarEntradaExportacion(prefijo,actualizar=true){
 }
 // Recalcular cortes relativos mientras la página permanece abierta.
 setInterval(()=>{
- if(leerDiasMinimosColaResumen()!==null&&!document.hidden)aplicarFiltrosResumen(true);
- for(const prefijo of ['fEntrada','excelEntrada'])if(document.querySelector('#'+prefijo+'Rapidos input:checked'))cambiarEntradaExportacion(prefijo);
+ if(document.hidden)return;
+ // El intervalo de clasificación V2 ya recalcula los filtros relativos de Gestión.
+ // Conservar la actualización independiente de la Consulta desde Excel.
+ if(document.querySelector('#excelEntradaRapidos input:checked'))cambiarEntradaExportacion('excelEntrada');
 },60000);
 
 function bloqueTiempoEntrada(x){
@@ -4856,8 +4873,10 @@ function conservarClasificacionesComentarios(guiasNuevas){
   };
  });
 }
+let ultimaActualizacionClasificacionV1835=Date.now();
 function actualizarClasificacionV2(){
- if(!sesion||!window.refrescarGestionV2)return;
+ if(!sesion||!window.refrescarGestionV2||document.hidden)return;
+ ultimaActualizacionClasificacionV1835=Date.now();
  const r=window.refrescarGestionV2();
  guias=conservarClasificacionesComentarios(r.guias);
  // Las fechas opcionales permanecen en su mapa local; no se cruzan todas las guías.
@@ -4866,6 +4885,7 @@ function actualizarClasificacionV2(){
  else{resumen=r.resumen;renderResumen();filtrar();}
 }
 setInterval(actualizarClasificacionV2,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultimaActualizacionClasificacionV1835>=60000)actualizarClasificacionV2();});
 </script><script>window.addEventListener('message',function(event){
   const frame=document.getElementById('calendarioFrame');
   if(!frame||event.origin!==location.origin||event.source!==frame.contentWindow)return;

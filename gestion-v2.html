@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261223-V18-35-OPTIMIZACION-RESUMEN"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261223-V18-36-CALCULO-EN-SEGUNDO-PLANO"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261223-municipio-v1834"></script>
+<script src="./bridge.js?v=20261223-calculo-cooperativo-v1836"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261223-V18-35-OPTIMIZACION-RESUMEN</title><meta name="app-build" content="20261223-V18-35-OPTIMIZACION-RESUMEN">
+  <title>Gestión de guías V2 · 20261223-V18-36-CALCULO-EN-SEGUNDO-PLANO</title><meta name="app-build" content="20261223-V18-36-CALCULO-EN-SEGUNDO-PLANO">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -742,7 +742,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.35 <span class="build-stamp" id="buildStamp">Edición 20261223-V18-35-OPTIMIZACION-RESUMEN</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.36 <span class="build-stamp" id="buildStamp">Edición 20261223-V18-36-CALCULO-EN-SEGUNDO-PLANO</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -816,7 +816,7 @@
           <div class="multi-filter" id="sCiudadDestino"><button type="button" id="sCiudadDestinoButton" class="multi-trigger" onclick="toggleMulti('sCiudadDestino',event)" aria-label="Filtrar por Ciudad de destino (Provincia)" title="Columna Ciudad de destino de Exportación de guías"><span id="sCiudadDestinoLabel">Todas: Ciudad de destino</span><span>▾</span></button><div id="sCiudadDestinoMenu" class="multi-menu destino-multi-menu" data-placeholder="Todas: Ciudad de destino" onclick="event.stopPropagation()"></div></div>
           <div class="multi-filter" id="sColoniaDestino"><button type="button" id="sColoniaDestinoButton" class="multi-trigger" onclick="toggleMulti('sColoniaDestino',event)" aria-label="Filtrar por Municipio de destino (Distrito)" title="Columna Municipio de Destino de Exportación de guías (también acepta Colonia de destino)"><span id="sColoniaDestinoLabel">Todas: Municipio de destino</span><span>▾</span></button><div id="sColoniaDestinoMenu" class="multi-menu destino-multi-menu" data-placeholder="Todas: Municipio de destino" onclick="event.stopPropagation()"></div></div>
         </div>
-        <div class="resumen-imagen-toolbar"><small>Marca varios PDV en «Todos los PDV» para reducir el resumen, el detalle y las tres hojas del Excel. Deja el selector vacío para mostrar todos los autorizados.</small><button type="button" class="secondary" id="btnImagenResumen" onclick="descargarImagenResumen()">Descargar imagen del resumen</button><small>PNG · Filtros y grupos desplegados actuales</small><span id="estadoImagenResumen" role="status"></span><a id="enlaceImagenResumen" hidden="">Descargar PNG</a></div><div id="gestionV2Status" style="padding: 12px; background: rgb(239, 246, 255); color: rgb(30, 64, 175); border-radius: 8px; margin: 12px 0px;">Gestión de guías V2 · Fuentes y comentarios compartidos con Gestión actual. Clasificación calculada cada minuto.</div><div class="table-wrap" id="summaryTableWrapV2"><table id="tablaResumenV2" class="summary-table"><colgroup><col style="width:6.518%"><col style="width:4.290%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:3.465%"><col style="width:3.548%"><col style="width:4.785%"><col style="width:4.703%"><col style="width:4.125%"><col style="width:3.548%"></colgroup>
+        <div class="resumen-imagen-toolbar"><small>Marca varios PDV en «Todos los PDV» para reducir el resumen, el detalle y las tres hojas del Excel. Deja el selector vacío para mostrar todos los autorizados.</small><button type="button" class="secondary" id="btnImagenResumen" onclick="descargarImagenResumen()">Descargar imagen del resumen</button><small>PNG · Filtros y grupos desplegados actuales</small><span id="estadoImagenResumen" role="status"></span><a id="enlaceImagenResumen" hidden="">Descargar PNG</a></div><div id="gestionV2Status" style="padding: 12px; background: rgb(239, 246, 255); color: rgb(30, 64, 175); border-radius: 8px; margin: 12px 0px;">Gestión de guías V2 · Fuentes y comentarios compartidos con Gestión actual. Clasificación calculada automáticamente.</div><div class="resumen-imagen-toolbar" style="justify-content:flex-start;gap:12px;margin:6px 0"><label style="display:inline-flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="autoCalculoGestion" checked onchange="cambiarAutoCalculoGestionV1836()"> Actualización automática del cálculo</label><button type="button" class="secondary" id="btnRecalcularGestion" onclick="actualizarClasificacionV2(true)" style="font-size:12px;padding:6px 10px">Recalcular ahora</button><small id="estadoCalculoGestion" role="status" aria-live="polite">Automático · cada minuto</small></div><div class="table-wrap" id="summaryTableWrapV2"><table id="tablaResumenV2" class="summary-table"><colgroup><col style="width:6.518%"><col style="width:4.290%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:4.785%"><col style="width:3.548%"><col style="width:4.208%"><col style="width:3.713%"><col style="width:3.465%"><col style="width:3.548%"><col style="width:4.785%"><col style="width:4.703%"><col style="width:4.125%"><col style="width:3.548%"></colgroup>
           
           <thead><tr><th rowspan="3">PDV</th><th rowspan="3">DESPACHOS AYER</th><th colspan="8">COLA LARGA</th><th colspan="8">BRECHA DE TRAZABILIDAD</th><th rowspan="3">TOTAL</th><th rowspan="3" class="summary-critical">TOTAL CRÍTICO</th><th rowspan="3" class="summary-preventive-critical" title="Suma de los casos preventivos y críticos">PREVENTIVOS<br>+ CRÍTICOS</th><th rowspan="3" class="summary-due-today" title="Guías únicas: todos los casos críticos actuales (incluidos los vencidos antes de hoy) más los preventivos que alcanzan 600 h de cola larga o 120 h de brecha hoy entre 00:00 y 17:30 (Perú).">VENCEN HOY<br>HASTA 17:30</th><th rowspan="3">GUÍAS ÚNICAS</th><th rowspan="3">💬 / 🖼</th></tr><tr><th class="grupo-cola-no" colspan="4">No devuelto</th><th class="grupo-cola-devuelto" colspan="4">Por devolver</th><th colspan="4">En el PDV</th><th colspan="4">No llegados al PDV</th></tr><tr><th class="brecha-under48-column cola-info-no-head cola-info-head" title="No devuelto según Exportación. Último punto de escaneo, fuera del TOTAL."><span id="umbralInfoNoDevuelto">&lt;168</span><br>INFORMATIVO</th><th>120 a &lt;576 H</th><th class="preventive-column">576 a &lt;600 H<br>PREVENTIVO</th><th>≥600 H<br>≥25 días</th><th class="brecha-under48-column cola-info-devuelto-head cola-info-head" title="Devuelto o por devolver según Exportación. Último punto de escaneo, fuera del TOTAL."><span id="umbralInfoDevuelto">&lt;168</span><br>INFORMATIVO</th><th>120 a &lt;576 H</th><th class="preventive-column">576 a &lt;600 H<br>PREVENTIVO</th><th>≥600 H<br>≥25 días</th><th class="brecha-under48-column" title="Conteo informativo; no se suma a los totales">&lt;48 H<br>INFORMATIVO</th><th>≥48 y &lt;96 H</th><th class="preventive-column">96 a &lt;120 H<br>PREVENTIVO</th><th>≥120 H<br>CRÍTICO</th><th class="brecha-under48-column" title="Conteo informativo; no se suma a los totales">&lt;48 H<br>INFORMATIVO</th><th>≥48 y &lt;96 H</th><th class="preventive-column">96 a &lt;120 H<br>PREVENTIVO</th><th>≥120 H<br>CRÍTICO</th></tr></thead><tbody id="resumenBody"></tbody>
         </table></div>
@@ -1120,6 +1120,7 @@ function mostrarGuiasSeleccionadasQr(registros,campoEmpleado,origen){
     if(vista==="estadisticas")window.BrechaCostosCompartidos?.renderizarEstadisticasInterrupciones();
     if(vista==="sla")window.SlaPaquetesV2?.alAbrir();
     if(vista==="comentarios")renderConfiguracionComentarios();
+    if(vista==="excel")recalcularConsultaExcelV1836();
     if(vista==="calendario"){const frame=document.getElementById("calendarioFrame");if(frame&&!frame.dataset.loaded){frame.src="./calendario-incidencias.html?v=20261116-CALENDARIO-V1";frame.dataset.loaded="1";}}
     if(location.hash!=="#"+vista)history.replaceState(null,"","#"+vista);
   }
@@ -1811,11 +1812,20 @@ function agruparDespachosAyer(filas){
 
   function filtrarExcel(){
  const cumpleHoraProblema=crearPredicadoHoraProblema('excelRegistroProblema');
+ const ahora=Date.now(),entradaDesde=document.getElementById('excelEntradaDesde').value,entradaHasta=document.getElementById('excelEntradaHasta').value,
+ entradaDias=[...document.querySelectorAll('#excelEntradaRapidos input:checked')].map(e=>Number(e.value)),
+ entradaInicio=entradaDesde?new Date(entradaDesde).getTime():-Infinity,entradaFin=entradaHasta?new Date(entradaHasta).getTime():Infinity,
+ fechaDesde=document.getElementById('excelFechaExportacionDesde').value,fechaHasta=document.getElementById('excelFechaExportacionHasta').value,
+ corte=document.getElementById('excelCorteManana').checked?corteMananaDiez(new Date(ahora)).getTime():null,
+ actualizaciones=new Set(valoresMulti('excelActualizacion'));
+ const cumpleEntrada=(!entradaDesde&&!entradaHasta&&!entradaDias.length)?()=>true:x=>{const d=fechaEscaneoValida(x.tiempoEntradaExportacion);if(!d)return false;const t=d.getTime();return t>=entradaInicio&&t<=entradaFin&&(!entradaDias.length||entradaDias.some(d=>t<=ahora-d*86400000));};
+ const cumpleFecha=(!fechaDesde&&!fechaHasta)?()=>true:x=>{const d=fechaEscaneoValida(x.fechaEscaneoExportacion);if(!d)return false;const dia=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return (!fechaDesde||dia>=fechaDesde)&&(!fechaHasta||dia<=fechaHasta);};
+ const cumpleCorte=corte===null?()=>true:x=>{const plazo=x.plazo?new Date(x.plazo):null;return !!plazo&&!isNaN(plazo.getTime())&&plazo.getTime()<=corte;};
  const consulta=document.getElementById('excelSearch').value.trim().toLowerCase();
  const filtros=[['excelRazonProblema','ultimaRazonProblema'],['excelUltimoEstado','tipoEscaneoExportacion'],['excelSiguienteParada','siguienteParada'],['excelOperacion','tipoOperacion'],['excelUltimoPunto','ultimoPunto'],['excelArea','area'],['excelEncargado','encargado']].map(([id,campo])=>({campo,valores:valoresMulti(id)})),plazos=valoresMulti('excelDeadlineFilter');
  excelFiltrados=excelRegistros.filter(x=>{
   const texto=[x.guia,x.pdv,x.ultimoPunto,x.siguienteParada,x.tipoOperacion,x.escaner,empleadoEntregaVisible(x),x.dpto,x.prov,x.dsto,x.ultimoProblema,x.ultimaRazonProblema,x.horaRegistroProblema,x.tipoEspera].join(' ').toLowerCase();
-  return coincideListaGuias(x,'excel')&&coincideCorteManana(x)&&coincideEntradaExportacion(x,'excelEntrada')&&coincideFechaExportacion(x,'excelFechaExportacion')&&cumpleHoraProblema(x)&&(!valoresMulti('excelActualizacion').length||valoresMulti('excelActualizacion').includes(estadoActualizacionGuia(x)))&&filtros.every(f=>!f.valores.length||f.valores.includes(f.campo==='ultimaRazonProblema'?(String(x[f.campo]||'').trim()||'SIN DATO'):String(x[f.campo]??'')))&&(!consulta||texto.includes(consulta))&&coincidePlazoExcel(x,plazos);
+  return coincideListaGuias(x,'excel')&&cumpleCorte(x)&&cumpleEntrada(x)&&cumpleFecha(x)&&cumpleHoraProblema(x)&&(!actualizaciones.size||actualizaciones.has(estadoActualizacionGuia(x)))&&filtros.every(f=>!f.valores.length||f.valores.includes(f.campo==='ultimaRazonProblema'?(String(x[f.campo]||'').trim()||'SIN DATO'):String(x[f.campo]??'')))&&(!consulta||texto.includes(consulta))&&coincidePlazoExcel(x,plazos);
  });excelBaseResumen=excelFiltrados;excelFiltrados=excelBaseResumen.filter(coincideCeldaResumenExcel);actualizarFiltroResumenExcel();excelPagina=1;renderExcel();actualizarResumenExcel();
 }
 
@@ -2479,7 +2489,7 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
     if(trasPublicar)mostrarProgresoFuentes(true,"Actualizando resumen publicado…");else mostrarLoading(true,"Cargando información...");
     google.script.run.withSuccessHandler(r=>{
       if(version!==versionCargaPortal||actualToken!==token)return;
-      mostrarLoading(false);mostrarEstadoV2(r.v2);sesion=r.sesion;comentarioGestionEncargadoDisponible=r.comentariosGestionEncargadoDisponible===true;cargarBorradoresRevisionUsuario();const guiasNuevas=Array.isArray(r.guias)?r.guias:[],estadoBorradores=reconciliarBorradoresRevision(guiasNuevas);guias=guiasNuevas;filtradasParaResumenComentario=[];filtroComentarioJerarquiaActivo=null;resumenBase=r.resumen||{filas:[],total:{}};actualizarEstadoComentarioGestion(r.errorComentariosGestionEncargado||"");cargarClasificacionesComentarios();seleccionadas.clear();renderEstadoFuentes(r.fuentes);mostrarGuardadoFuentes(r.ultimoGuardado);
+      mostrarLoading(false);mostrarEstadoV2(r.v2);ultimaActualizacionClasificacionV1836=Number(r.v2?.calculadoEn)||Date.now();sesion=r.sesion;comentarioGestionEncargadoDisponible=r.comentariosGestionEncargadoDisponible===true;cargarBorradoresRevisionUsuario();const guiasNuevas=Array.isArray(r.guias)?r.guias:[],estadoBorradores=reconciliarBorradoresRevision(guiasNuevas);guias=guiasNuevas;filtradasParaResumenComentario=[];filtroComentarioJerarquiaActivo=null;resumenBase=r.resumen||{filas:[],total:{}};actualizarEstadoComentarioGestion(r.errorComentariosGestionEncargado||"");cargarClasificacionesComentarios();seleccionadas.clear();renderEstadoFuentes(r.fuentes);mostrarGuardadoFuentes(r.ultimoGuardado);
       invalidarLecturaDescargaPdv();reiniciarGuiasFueraResumen();
       if(sesion?.rol==='ADMINISTRADOR'&&fueraResumenMatrizTrasGuardar){
         const pendiente=fueraResumenMatrizTrasGuardar;fueraResumenMatrizTrasGuardar=null;
@@ -2598,7 +2608,7 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
     return [...new Set((x?.casosResumen||[]).map(c=>String(c.pdv||'').trim().toUpperCase()).filter(p=>seleccion.has(p)))];
   }
   let filtrosCasosResumenV1824=null;
-  function aplicarFiltrosResumen(conservarSeleccion){
+  function aplicarFiltrosResumen(conservarSeleccion,soloCalculo=false){
     for(const id of ["umbralInfoNoDevuelto","umbralInfoDevuelto"]){const el=document.getElementById(id);if(el)el.textContent="<"+leerUmbralEnCola();}
     const filtrosActivos=prepararFiltrosGuiaResumen();filtrosCasosResumenV1824=filtrosActivos;
     const guiasPermitidas=guias.filter(x=>cumpleFiltrosGuiaResumen(x,filtrosActivos));
@@ -2616,7 +2626,7 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
         :filasDePdv;
     resumen=recalcularResumenVisible(filasPorPrioridad);
     if(!conservarSeleccion){filtroResumenActivo=null;actualizarChipResumen();}
-    renderResumen();actualizarEstadoFiltrosResumen();filtrar();if(fueraResumenFuente)renderGuiasFueraResumen();
+    renderResumen();actualizarEstadoFiltrosResumen();filtrar();if(fueraResumenFuente&&!soloCalculo)renderGuiasFueraResumen();
   }
 
   function valorEstadoExportacion(x){return normalizarLocal(x?.tipoEscaneoExportacion)||"SIN DATO";}
@@ -4446,14 +4456,6 @@ function limpiarEntradaExportacion(prefijo,actualizar=true){
  document.getElementById(prefijo+'Error').textContent='';
  if(actualizar)cambiarEntradaExportacion(prefijo);
 }
-// Recalcular cortes relativos mientras la página permanece abierta.
-setInterval(()=>{
- if(document.hidden)return;
- // El intervalo de clasificación V2 ya recalcula los filtros relativos de Gestión.
- // Conservar la actualización independiente de la Consulta desde Excel.
- if(document.querySelector('#excelEntradaRapidos input:checked'))cambiarEntradaExportacion('excelEntrada');
-},60000);
-
 function bloqueTiempoEntrada(x){
  const fecha=fechaEscaneoValida(x.tiempoEntradaExportacion);
  return '<div class="entry-date"><b>Tiempo de entrada</b><small>Exportación de guías</small><span>'+esc(fecha?formatearFechaExcel(fecha):'')+'</span></div>';
@@ -4473,7 +4475,12 @@ function actualizarEtiquetaCorteManana(){
  if(el)el.textContent='Hasta el '+corteMananaDiez().toLocaleDateString('es-PE',{timeZone:'America/Lima'})+' a las 10:00 a. m. · Hora de Perú';
 }
 document.addEventListener('DOMContentLoaded',actualizarEtiquetaCorteManana);
-setInterval(()=>{actualizarEtiquetaCorteManana();if(document.getElementById('excelCorteManana')?.checked)filtrarExcel();},60000);
+function recalcularConsultaExcelV1836(){
+ if(!sesion||document.hidden||document.getElementById('viewExcel')?.classList.contains('hidden')||!excelRegistros.length)return;
+ actualizarEtiquetaCorteManana();
+ if(document.getElementById('excelCorteManana')?.checked||document.querySelector('#excelEntradaRapidos input:checked'))filtrarExcel();
+}
+setInterval(recalcularConsultaExcelV1836,60000);
 
 const listasGuias={gestion:new Set(),excel:new Set()};
 function normalizarGuiaLista(valor){return String(valor??'').trim().toUpperCase();}
@@ -4873,19 +4880,73 @@ function conservarClasificacionesComentarios(guiasNuevas){
   };
  });
 }
-let ultimaActualizacionClasificacionV1835=Date.now();
-function actualizarClasificacionV2(){
- if(!sesion||!window.refrescarGestionV2||document.hidden)return;
- ultimaActualizacionClasificacionV1835=Date.now();
- const r=window.refrescarGestionV2();
- guias=conservarClasificacionesComentarios(r.guias);
- // Las fechas opcionales permanecen en su mapa local; no se cruzan todas las guías.
- mostrarEstadoV2(r);
- if(typeof aplicarFiltrosResumen==='function'){resumenBase=r.resumen;aplicarFiltrosResumen(true);}
- else{resumen=r.resumen;renderResumen();filtrar();}
+let ultimaActualizacionClasificacionV1836=Date.now(),calculoGestionEnCursoV1836=false,ultimaInteraccionGestionV1836=0,autoCalculoGestionV1836=true,proximoIntentoCalculoGestionV1836=0;
+for(const evento of ["pointerdown","keydown","input"])document.addEventListener(evento,()=>{ultimaInteraccionGestionV1836=Date.now();},{passive:true,capture:true});
+function mostrarEstadoCalculoGestionV1836(texto){
+ const el=document.getElementById("estadoCalculoGestion");if(el)el.textContent=texto;
 }
-setInterval(actualizarClasificacionV2,60000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-ultimaActualizacionClasificacionV1835>=60000)actualizarClasificacionV2();});
+function cambiarAutoCalculoGestionV1836(){
+ autoCalculoGestionV1836=document.getElementById("autoCalculoGestion")?.checked!==false;
+ mostrarEstadoCalculoGestionV1836(autoCalculoGestionV1836?"Automático · cada minuto":"Pausado · los tiempos no se recalculan hasta reanudar o pulsar Recalcular ahora");
+ if(autoCalculoGestionV1836)actualizarClasificacionV2(true);
+}
+function vistaDisponibleCalculoGestionV1836(){
+ return !!sesion&&!document.hidden&&!document.getElementById("app")?.classList.contains("hidden")&&!document.getElementById("viewGestion")?.classList.contains("hidden")&&!guardadoFuentesEnCurso&&document.getElementById("loading")?.style.display!=="flex";
+}
+function puedeDibujarCalculoGestionV1836(){
+ if(!vistaDisponibleCalculoGestionV1836())return false;
+ const editor=document.activeElement;
+ return !(editor?.closest("#guiasBody")&&editor.matches("input,textarea,select"))&&Date.now()-ultimaInteraccionGestionV1836>=1200;
+}
+// Comparación de campos que pueden cambiar durante la reclasificación local.
+// Los tiempos decimales derivados no forman parte de las celdas del detalle.
+function mismosCasosCalculoV1836(a,b){
+ if(a===b)return true;
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;
+ return a.every((c,i)=>{const d=b[i];return c.pdv===d.pdv&&c.categoria===d.categoria&&c.area===d.area&&c.region===d.region&&c.encargado===d.encargado&&c.origenCallaoSalidaTR12===d.origenCallaoSalidaTR12&&c.origenTrackBreak===d.origenTrackBreak;});
+}
+function mismasGuiasCalculoV1836(anteriores,nuevas){
+ if(anteriores.length!==nuevas.length)return false;
+ const campos=["fila","guia","pdv","tipo","estado","cerro","fecha","comentario","comentarioVisiblePDV","comentarioGestionEncargado","comentarioGestionActualizadoEn","subcampo1","subcampo2","gestionRevision","observacionPDV","fechaPDV"];
+ for(let i=0;i<anteriores.length;i++){const a=anteriores[i],b=nuevas[i];if(campos.some(k=>a[k]!==b[k])||!mismosCasosCalculoV1836(a.casosResumen,b.casosResumen))return false;}
+ return true;
+}
+function mismosDatosPdvCalculoV1836(a,b){
+ const x=a?.filas||[],y=b?.filas||[];if(x.length!==y.length)return false;
+ const porPdv=new Map(x.map(f=>[f.pdv,f]));
+ return y.every(f=>{const p=porPdv.get(f.pdv);return p&&["despachosAyer","comentario","comentarioUsuario","comentarioFecha","area","region","encargado"].every(k=>p[k]===f[k]);});
+}
+function requiereRecalculoFiltrosTiempoV1836(ahora,anterior){
+ return leerUmbralEnCola()===120||leerDiasMinimosColaResumen()!==null||leerMinDiasDescargaPdv()!==null||!!document.querySelector("#fEntradaRapidos input:checked")||ventanaVenceHoyV2(ahora).inicio!==ventanaVenceHoyV2(anterior).inicio;
+}
+async function actualizarClasificacionV2(forzar=false){
+ if(calculoGestionEnCursoV1836||!vistaDisponibleCalculoGestionV1836())return;
+ if(!forzar&&(!autoCalculoGestionV1836||Date.now()<proximoIntentoCalculoGestionV1836||Date.now()-ultimaActualizacionClasificacionV1836<60000||!puedeDibujarCalculoGestionV1836()))return;
+ if(typeof window.refrescarGestionV2Async!=="function"){mostrarEstadoCalculoGestionV1836("Falta el bridge.js de V18.36 · actualiza ambos archivos");return;}
+ const version=versionCargaPortal,tokenInicio=token,datosInicio=guias,sesionInicio=sesion,boton=document.getElementById("btnRecalcularGestion");
+ const vigente=()=>vistaDisponibleCalculoGestionV1836()&&versionCargaPortal===version&&token===tokenInicio&&guias===datosInicio&&sesion===sesionInicio&&(forzar||autoCalculoGestionV1836);
+ calculoGestionEnCursoV1836=true;if(boton)boton.disabled=true;
+ mostrarEstadoCalculoGestionV1836("Actualizando cálculo sin bloquear la pantalla…");
+ let error=false;
+ try{
+  const r=await window.refrescarGestionV2Async(vigente);
+  if(!r||!vigente())return;
+  const nuevas=conservarClasificacionesComentarios(r.guias);
+  const redibujar=forzar||!mismasGuiasCalculoV1836(guias,nuevas)||!mismosDatosPdvCalculoV1836(resumenBase,r.resumen)||requiereRecalculoFiltrosTiempoV1836(r.calculadoEn,ultimaActualizacionClasificacionV1836);
+  // Si el usuario comenzó a editar durante los lotes, no quitarle el foco.
+  // Se reintenta en el próximo ciclo cuando termine de interactuar.
+  if(redibujar&&!forzar&&!puedeDibujarCalculoGestionV1836())return;
+  ultimaActualizacionClasificacionV1836=r.calculadoEn;
+  if(redibujar){guias=nuevas;resumenBase=r.resumen;aplicarFiltrosResumen(true,true);}
+  mostrarEstadoV2(r);
+ }catch(e){error=true;proximoIntentoCalculoGestionV1836=Date.now()+60000;console.warn("No se pudo recalcular Gestión V2:",e);mostrarEstadoCalculoGestionV1836("Error de cálculo · conservar datos anteriores; usa Recalcular ahora");}
+ finally{
+  calculoGestionEnCursoV1836=false;if(boton)boton.disabled=false;
+  if(!error)mostrarEstadoCalculoGestionV1836(autoCalculoGestionV1836?"Automático · cada minuto":"Pausado · los tiempos no se recalculan hasta reanudar o pulsar Recalcular ahora");
+ }
+}
+setInterval(()=>actualizarClasificacionV2(false),5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){actualizarClasificacionV2(false);recalcularConsultaExcelV1836();}});
 </script><script>window.addEventListener('message',function(event){
   const frame=document.getElementById('calendarioFrame');
   if(!frame||event.origin!==location.origin||event.source!==frame.contentWindow)return;

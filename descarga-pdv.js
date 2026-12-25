@@ -120,10 +120,10 @@ async function dbRead(){let db=await dbOpen();return new Promise((resolve,reject
 async function dbWrite(data){let db=await dbOpen();return new Promise((resolve,reject)=>{let t=db.transaction(STORE,'readwrite');t.objectStore(STORE).put(data,access.user?'base:'+access.user:'base');t.oncomplete=()=>{db.close();resolve()};t.onerror=()=>reject(t.error)})}
 function showData(){if($('legacyWarning'))$('legacyWarning').classList.toggle('hidden',!state.raw.some(r=>!r.error&&!Object.prototype.hasOwnProperty.call(r,'devolver')));if(!state.raw.length&&!Object.keys(state.signed).length){$('dashboard').classList.add('hidden');$('savedStatus').textContent='Sin información cargada';renderSignedInfo();return}$('dashboard').classList.remove('hidden');$('savedStatus').textContent=access.isAdmin?`${fmt(state.files.length)} archivo(s) · guardado local`:'Base compartida del administrador'}
 function rebuild(){signedCache=null;const d=C.compile(state.raw,state.decisions);const validIds=new Set([...d.rows.map(r=>r.guia),...Object.keys(state.signed)]);state.selectedGuides=new Set([...state.selectedGuides].filter(g=>validIds.has(g)));state.compiled=d.rows;state.conflicts=d.conflicts;state.invalid=d.invalid;state.duplicatesExact=d.duplicatesExact;state.uniqueGuides=d.uniqueGuides;state.page=0;showData();refreshAll()}
-function canUse(){return !state.loading&&access.isAdmin}
+function canUse(){return !state.loading&&!sharedLoading&&access.isAdmin}
 function isPersonalOperator(){return access.canExecute&&!access.isAdmin&&['PDV','ENCARGADO'].includes(access.role)}
 function canCrossSigned(){return !state.loading&&!sharedLoading&&(access.isAdmin||(isPersonalOperator()&&sharedVersion!==null))}
-function refreshSignedControls(){const allowed=canCrossSigned();$('exportInput').disabled=!allowed;$('btnExportProcess').disabled=!allowed||!$('exportInput').files.length;$('btnRestoreSigned').disabled=!allowed||(isPersonalOperator()&&!personalSignedFiles.length);$('excludeSigned').disabled=!allowed; if($('btnLoadShared'))$('btnLoadShared').disabled=state.loading||sharedLoading;}
+function refreshSignedControls(){const allowed=canCrossSigned();$('exportInput').disabled=!allowed;$('btnExportProcess').disabled=!allowed||!$('exportInput').files.length;$('btnRestoreSigned').disabled=!allowed||(isPersonalOperator()&&!personalSignedFiles.length);$('excludeSigned').disabled=!allowed; if($('btnLoadShared'))$('btnLoadShared').disabled=state.loading||sharedLoading;if($('btnPublishShared'))$('btnPublishShared').disabled=state.loading||sharedLoading;}
 function mergeSigned(base,extra){const result={...base};for(const r of Object.values(extra)){if(!Object.hasOwn(result,r.guia)||String(r.firma)>=String(result[r.guia].firma))result[r.guia]=r}return result}
 function scopePersonalRecord(r){const known=publishedGuides.get(r.guia);if(known){return {...r,pdv:known.pdv,department:known.department||r.department,province:known.province||r.province,district:known.district||r.district}}const pdv=publishedPdvs.get(C.pdv(r.pdv));return pdv?{...r,pdv}:null}
 function applyPersonalSigned(){state.signed=mergeSigned(publishedSigned,personalSigned);state.signedFiles=[...publishedSignedFiles,...personalSignedFiles];signedCache=null;}
@@ -164,20 +164,81 @@ function applyReadOnly(){
  if($('readonlyNote')){$('readonlyNote').classList.remove('hidden');$('readonlyNote').textContent=isPersonalOperator()?'Modo operativo: consulta tu alcance, registra gestiones y cruza Exportaciones de forma personal y temporal. No puedes editar ni publicar la base compartida.':'Modo consulta: visualizas exclusivamente los PDV autorizados para tu cuenta. Centro y Exportación proceden de la última publicación del administrador. No tienes permiso Ejecutar para registrar gestiones ni realizar cruces temporales.'}
  refreshSignedControls();
 }
+/* V1.11.8 — consulta de una sola versión y recuperación acotada ante cambios. */
+const SHARED_VERSION_MESSAGE='La publicación cambió durante la consulta. Recarga la base compartida.';
 async function sharedRpc(accion,payload={}){
  if(!sharedClient)throw new Error('La conexión compartida requiere Supabase.');
  const {data,error}=await sharedClient.rpc('v16_descarga_pdv_compartido',{p_accion:accion,p_payload:payload});
- if(error)throw new Error(error.message);
+ if(error){const e=new Error(error.message);e.code=error.code;throw e;}
  return data||{};
 }
+function sharedVersionConflict(e){
+ return e?.message===SHARED_VERSION_MESSAGE&&(!e.code||e.code==='40001'||e.code==='PT409');
+}
+async function readSharedBatches(meta){
+ const specs=[['guias',meta.lotes_guias],['firmadas',meta.lotes_firmadas],['grupos',meta.lotes_grupos]];
+ if(typeof meta.version!=='string'||!meta.version||specs.some(([,n])=>!Number.isInteger(n)||n<0||n>100001)){
+  throw new Error('La publicación devolvió una versión o cantidad de lotes inválida.');
+ }
+ let failure=null,done=0;
+ const total=specs.reduce((n,[,count])=>n+count,0);
+ const list=async(kind,count)=>{
+  const rows=[];
+  for(let i=0;i<count&&!failure;i++){
+   try{
+    const res=await sharedRpc('leer',{tipo:kind,indice:i,version:meta.version});
+    if(failure)break;
+    if(!Array.isArray(res.datos))throw new Error('Supabase devolvió un lote inválido.');
+    rows.push(...res.datos);
+    $('sharedStatus').textContent=`Leyendo publicación compartida · ${++done}/${total} lotes…`;
+   }catch(e){if(!failure)failure=e;}
+  }
+  return rows;
+ };
+ // Se mantienen hasta tres lecturas simultáneas. Ante un fallo se detienen
+ // las tres colas; antes de reiniciar esperamos las solicitudes ya enviadas.
+ const batches=await Promise.all(specs.map(([kind,count])=>list(kind,count)));
+ if(failure)throw failure;
+ return batches;
+}
+async function fetchSharedSnapshot(){
+ let meta=await sharedRpc('estado');
+ if(typeof meta.publicado!=='boolean')throw new Error('Respuesta inválida del estado de publicación.');
+ if(!meta.publicado)return null;
+ for(let attempt=0;attempt<2;attempt++){
+  let latest=null;
+  try{
+   $('sharedStatus').textContent=attempt?'Consultando nueva versión compartida…':'Leyendo publicación compartida…';
+   const [rows,firmadas,groups]=await readSharedBatches(meta);
+   // Comprueba incluso el caso en que se publicó tras recibir el último lote.
+   latest=await sharedRpc('estado');
+   if(latest.publicado!==true||latest.version!==meta.version){
+    throw Object.assign(new Error(SHARED_VERSION_MESSAGE),{code:'PT409'});
+   }
+   return {meta,rows,firmadas,groups};
+  }catch(e){
+   if(!sharedVersionConflict(e))throw e;
+   if(attempt===1)throw new Error('La base compartida volvió a cambiar. Espera a que termine la publicación y pulsa Consultar base compartida.');
+   latest=latest||await sharedRpc('estado');
+   // No se repite la misma versión ni se crean consultas en segundo plano.
+   if(latest.publicado!==true||typeof latest.version!=='string'||!latest.version||latest.version===meta.version){
+    throw new Error('No se pudo confirmar una nueva versión compartida. Pulsa Consultar base compartida cuando termine la publicación.');
+   }
+   meta=latest;
+  }
+ }
+ throw new Error('No se pudo confirmar la publicación compartida.');
+}
 async function loadSharedData(){
- const meta=await sharedRpc('estado');
- if(!meta.publicado){$('sharedStatus').textContent='Sin publicación compartida';if($('scopeStatus'))$('scopeStatus').textContent='El administrador debe publicar Centro y Exportaciones al menos una vez.';return false}
- const list=async(kind,count)=>{let rows=[];for(let i=0;i<count;i++){const res=await sharedRpc('leer',{tipo:kind,indice:i,version:meta.version});rows.push(...(res.datos||[]))}return rows};
- $('sharedStatus').textContent='Leyendo publicación compartida…';
- const [rows,firmadas,groups]=await Promise.all([
-   list('guias',meta.lotes_guias||0),list('firmadas',meta.lotes_firmadas||0),list('grupos',meta.lotes_grupos||0)
- ]);
+ let snapshot;
+ try{snapshot=await fetchSharedSnapshot();}
+ catch(e){
+  $('sharedStatus').textContent='Consulta interrumpida · vuelve a consultar';
+  throw e;
+ }
+ if(!snapshot){$('sharedStatus').textContent='Sin publicación compartida';if($('scopeStatus'))$('scopeStatus').textContent='El administrador debe publicar Centro y Exportaciones al menos una vez.';return false}
+ const {meta,rows,firmadas,groups}=snapshot;
+ // No sustituir la vista ni el cruce temporal hasta confirmar todos los lotes.
  state.selected.clear();state.selectedGroups.clear();state.selectedGuides.clear();Object.values(state.filters).forEach(s=>s.clear());resetDrill();
  state.raw=rows;state.decisions={};state.files=[{name:'Base compartida Supabase',total:rows.length}];
  state.signed=Object.fromEntries(firmadas.map(r=>[r.guia,r]));
@@ -197,6 +258,7 @@ async function loadSharedData(){
  return true;
 }
 async function publishSharedData(){
+ if(sharedLoading||state.loading||ops.busy)return;
  if(!access.isAdmin)return message('Solo un administrador puede publicar datos para todos los usuarios.',true);
  if(!state.compiled.length)return message('Carga y revisa Centro antes de publicar.',true);
  if(!confirm('¿Publicar las guías vigentes de Centro, las Exportaciones firmadas y las agrupaciones para los demás usuarios? La versión anterior seguirá activa hasta finalizar.'))return;

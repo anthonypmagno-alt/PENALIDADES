@@ -205,6 +205,8 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
   if(Ft){const registroPunto=ve(y,V),msPunto=me(wt(C,"\xDAltimo tiempo de funcionamiento"));
     if(registroPunto&&(registroPunto._fechaUltimoPuntoOperacion==null||msPunto>=registroPunto._fechaUltimoPuntoOperacion)){
       registroPunto.ultimoPuntoOperacion=Ft;
+      registroPunto.siguienteParadaTrackBreak=wt(C,"Nombre de la siguiente parada")||wt(C,"Siguiente parada");
+      registroPunto.tipoOperacionTrackBreak=wt(C,"Tipo de operación más reciente");
       registroPunto._fechaUltimoPuntoOperacion=msPunto;
     }
   }
@@ -454,6 +456,13 @@ EOD`}return{to_workbook:a,to_sheet:r,from_sheet:s}})(),i1=(function(){function e
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
   return {setContext,clear(){profile=null;catalog=[];usersByName.clear();requestSeq++;closeModal();byId("v16UsersRows")?.replaceChildren();}};
 }
+
+// Track Break: el origen y la siguiente parada deben proceder de la misma fila.
+function esRutaJuninCallaoV2(origen,tipo,parada){
+ const punto=v=>String(v||"").split("|")[0].normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[.\s-]/g,"");
+ return punto(origen)==="JUNINCEDIS"&&punto(parada)==="CALLAOSC"&&
+   /^SALIDA\s+TR1\s*\/\s*2\s+A\s+DESTINO$/i.test(String(tipo||"").trim());
+}
 function a4(e){if(e==null||String(e).trim()==="")return NaN;let t=String(e).trim();if(/^\d{4,6}(?:[.,]\d+)?$/.test(t))return Date.UTC(1899,11,30)+Math.round(Number(t.replace(",","."))*86400)*1e3+5*36e5;let r=t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);if(r){let a=new Date(Date.UTC(+r[3],+r[2]-1,+r[1],+r[4]||0,+r[5]||0,+r[6]||0));return a.getUTCFullYear()!==+r[3]||a.getUTCMonth()!==+r[2]-1||a.getUTCDate()!==+r[1]?NaN:+a+5*36e5}return/^\d{4}-\d\d-\d\d(?:[ T]\d\d:\d\d(?::\d\d)?)?$/.test(t)?Date.parse(t.replace(" ","T")+(t.length===10?"T00:00:00":"")+"-05:00"):Date.parse(t)}function guardarFechaTrackBreakV2(reg,pdv,fecha,tipo,parse){
  const ms=parse(fecha);if(!ms||!pdv)return;
  const key=String(pdv).trim().toUpperCase();
@@ -527,7 +536,15 @@ function uo(e,t=Date.now(),perfil=null,memo=null){
    const operacion=guia.fechasTrackBreakV2?.find(f=>ha.pdvKey(f.pdv)===ha.pdvKey(caso.pdv));
    const tipoSalida=ha.norm(operacion?.tipo||guia.tipoTrackBreakV2||guia.tipoOperacionTrackBreak||"");
    const puntoSalida=ha.norm(guia.ultimoPuntoOperacion||caso.pdv).split("|")[0].trim();
-   const salida=enPDV&&/^SALIDA\b/.test(tipoSalida)&&puntoSalida&&
+   const esJunin=/^JUNIN[. -]?CEDIS$/.test(ha.pdvKey(caso.pdv));
+   const salidaJunin=esJunin&&enPDV&&esRutaJuninCallaoV2(
+     operacion?.origen??guia.ultimoPuntoOperacion??caso.pdv,tipoSalida,
+     operacion?.siguienteParada??guia.siguienteParadaTrackBreak);
+   if(salidaJunin){
+     const meta=resolver("JUNIN.CEDIS");
+     if(!meta||!permite(meta))continue;
+   }
+   const salida=salidaJunin||enPDV&&/^SALIDA\b/.test(tipoSalida)&&puntoSalida&&
      !/CEDIS|CALLAO[. -]*SC|[.]SC$/.test(puntoSalida)&&
      ha.pdvKey(puntoSalida)===ha.pdvKey(caso.pdv);
    if(salida){
@@ -537,7 +554,7 @@ function uo(e,t=Date.now(),perfil=null,memo=null){
        (original==="brechaMenor48EnPDV"?0:original==="brecha48a120"?1:original==="brecha96a120"?2:3);
      if(Number.isFinite(h))horasBrecha=Number.isFinite(horasBrecha)?Math.max(horasBrecha,h):h;
      else faltaFechaTrack=true;
-     agregar(caso.pdv,["brechaMenor48Salida","brecha48Salida","brecha96Salida","brecha120Salida"][tramo],
+     agregar(salidaJunin?"JUNIN.CEDIS":caso.pdv,["brechaMenor48Salida","brecha48Salida","brecha96Salida","brecha120Salida"][tramo],
        "BRECHA\n"+["<48 H · INFORMATIVO","≥48 y <96 H","96 a <120 H · PREVENTIVO","≥120 H · CRÍTICO"][tramo]+"\nSalidos del PDV",false,caso.origenTrackBreak===true);
      continue;
    }
@@ -680,7 +697,7 @@ async function ho(e,t,r={},a=Ut.meta.revision){
     v16AvisoCarga("Guardando "+e,s+1,total);
   }
   return i;
-}function s4(){return new Promise((e,t)=>{let r=new Worker(new URL("./process-worker.js?v=20261228-resumen20",location.href),{type:"module"});r.onmessage=({data:a})=>{r.terminate(),a.error?t(new Error(a.error)):e(a)},r.onerror=a=>{r.terminate(),t(new Error(a.message))},r.postMessage({sources:Ua,gestionV2:!!window.V16_GESTION_V2})})}async function Gl(){
+}function s4(){return new Promise((e,t)=>{let r=new Worker(new URL("./process-worker.js?v=20261228-junin39",location.href),{type:"module"});r.onmessage=({data:a})=>{r.terminate(),a.error?t(new Error(a.error)):e(a)},r.onerror=a=>{r.terminate(),t(new Error(a.message))},r.postMessage({sources:Ua,gestionV2:!!window.V16_GESTION_V2})})}async function Gl(){
   if(v16ObtenerPublicacionPendiente())throw new Error("Hay una publicación V9 pendiente. Usa primero Verificar publicación y Reintentar SOLO publicación; no vuelvas a transferir los Excel.");
   if(!ti.size)return await Ba(),{ok:!0,estadoFuentes:Uc(),ultimoGuardado:Wl()};
   let e=Xl,t,r,a,n=[];

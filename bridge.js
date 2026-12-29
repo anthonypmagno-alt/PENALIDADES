@@ -710,20 +710,27 @@ async function ho(e,t,r={},a=Ut.meta.revision){
     v16AvisoCarga("Guardando "+e,s+1,total);
   }
   return i;
-}function s4(){return new Promise((e,t)=>{let r=new Worker(new URL("./process-worker.js?v=20261228-junin39",location.href),{type:"module"});r.onmessage=({data:a})=>{r.terminate(),a.error?t(new Error(a.error)):e(a)},r.onerror=a=>{r.terminate(),t(new Error(a.message))},r.postMessage({sources:Ua,gestionV2:!!window.V16_GESTION_V2})})}async function Gl(){
+}function s4(){return new Promise((e,t)=>{let r=new Worker(new URL("./process-worker.js?v=20261229-atencion43",location.href),{type:"module"});r.onmessage=({data:a})=>{r.terminate(),a.error?t(new Error(a.error)):e(a)},r.onerror=a=>{r.terminate(),t(new Error(a.message))},r.postMessage({sources:Ua,gestionV2:!!window.V16_GESTION_V2})})}async function Gl(){
   if(v16ObtenerPublicacionPendiente())throw new Error("Hay una publicación V9 pendiente. Usa primero Verificar publicación y Reintentar SOLO publicación; no vuelvas a transferir los Excel.");
   if(!ti.size)return await Ba(),{ok:!0,estadoFuentes:Uc(),ultimoGuardado:Wl()};
   let e=Xl,t,r,a,n=[];
   v16AvisoCarga("Preparando datos",0,1);
+  if(window.V16_GESTION_V2){
+    const encabezados=(Ua["EXPORTACION GUIAS"]?.[0]||[]).map(x=>ha.norm(x));
+    if(!encabezados.includes("ESTATUS DE FIRMA")&&ti.has("EXPORTACION GUIAS"))throw Error("La exportación requiere Estatus de firma para retirar las guías firmadas.");
+  }
   try{t=await s4()}catch(err){throw new Error("Procesamiento local: "+(err?.message||err))}
   r=await ho("registros",t.records,{},e);
   a=await ho("catalogo",t.catalog,{},e);
   for(let[s,o]of ti)n.push(await ho("fuente",Ua[s],{nombre:s,meta:o},e));
   let i=Lc?{migracion:await ho("migracion",Lc,{},e)}:{};
   const datosPublicacion={base:e,registros:r,catalogo:a,fuentes:n,...i};
+  if(window.V16_GESTION_V2){
+    await gestionAvisos43("preparar",{lote:r,firmas:t.firmadas43||[]});
+  }
   v16GuardarPublicacionPendiente(datosPublicacion);
   v16AvisoCarga("Publicando fuentes y registros",0,1);
-  try{await ra("publicar",datosPublicacion)}
+  try{await (window.V16_GESTION_V2?gestionAvisos43:ra)("publicar",datosPublicacion)}
   catch(err){throw new Error("Publicación final (Supabase): "+(err?.message||err)+". Los bloques preparados se conservaron en esta pestaña: usa Verificar estado y, si sigue pendiente, Reintentar SOLO publicación. No vuelvas a cargar los Excel.")}
   v16QuitarPublicacionPendiente();
   v16AvisoCarga("Publicación confirmada",1,1);
@@ -815,7 +822,7 @@ window.V16PublicacionV9={
       const registro=v16ObtenerPublicacionPendiente();
       if(!registro)throw new Error("No quedan identificadores de lotes para publicar.");
       v16AvisoCarga("Reintentando solo publicación (sin transferencia de Excel)",0,1);
-      await ra("publicar",registro.payload);
+      await (window.V16_GESTION_V2?gestionAvisos43:ra)("publicar",registro.payload);
       v16QuitarPublicacionPendiente();
       ti.clear();Ua=null;Lc=null;
       v16AvisoCarga("Publicación confirmada",1,1);
@@ -826,7 +833,40 @@ window.V16PublicacionV9={
     }finally{v16ReintentoPublicacionEnCurso=false}
   }
 };
-function yp(e){let t=ha.pdvKey(e),r=Ut.catalogo.filter(n=>ha.pdvKey(n.pdv)===t);if(r.length===1)return r[0];let a=Ut.catalogo.filter(n=>Array.isArray(n.aliases)&&n.aliases.includes(t));return a.length===1?a[0]:null}function Ep(e,t){return!t?.length||t.map(ha.norm).includes(ha.norm(e.region)||"SIN REGION")}async function Pc(e,t=!1){if(!t&&Ut?.perfil?.rol!=="ADMINISTRADOR")throw new Error("Solo el administrador puede guardar la revisión principal.");let a=(e.seleccion||[{fila:e.fila,guia:e.guia}]).map(c=>{let l=La.find(f=>Number(f.fila)===Number(c.fila)&&f.guia===c.guia)||La.find(f=>f.guia===c.guia&&(!c.pdv||f.pdv===c.pdv))||La.find(f=>f.guia===c.guia);if(!l)throw new Error("Guía no disponible. Actualice la tabla.");return l}),n=t?e.observacion:e.comentario;if(t&&Ut.perfil.rol==="PDV")throw new Error("Los PDV ya no pueden registrar comentarios.");if(!t&&Ut.perfil.rol==="ENCARGADO"&&a.some(c=>String(n||"")!==String(c.comentario||"")))throw new Error("Solo el administrador puede editar el comentario principal.");let i=!!(e.comentarioVisiblePDV||e.notificacion===!0||e.notificacion==="SI"),s=await ra("gestionar",{seleccion:a.map(c=>({guia:c.guia,revision:c.gestionRevision})),texto:n,cierre:e.cierre,visible:i}),o=t?{observacionPDV:n,fechaPDV:s.fechaPDV}:{comentario:n,cerro:e.cierre,estado:e.cierre==="SI"?"FINALIZADO":"EN PROCESO",fecha:s.fecha,comentarioVisiblePDV:i};a.forEach(c=>Object.assign(c,o,{gestionRevision:c.gestionRevision+1}));if(!t&&e.guardarClasificacion===!0){let r=String(e.subcampo1||""),d=String(e.subcampo2||""),u=a.map(c=>({guia:c.guia,pdv:c.pdv,area:c.area,region:c.region,subcampo1:r,subcampo2:d})),h=0;for(let m=0;m<u.length;m+=500){let{error:g}=await po.rpc("v16_gestion_v2_comentarios",{accion:"guardar_clasificaciones",payload:{registros:u.slice(m,m+500)}});if(g)throw new Error("El comentario se guardó, pero la clasificación solo se confirmó para "+h+" de "+u.length+" guías. Reintenta la gestión. "+g.message);h+=Math.min(500,u.length-m)}a.forEach(c=>Object.assign(c,{subcampo1:r,subcampo2:d}));o.subcampo1=r;o.subcampo2=d}return a.forEach(c=>Object.assign(c,o)),{...s,...o,observacion:n,cierre:e.cierre,filas:a.map(c=>c.fila),cantidad:a.length,actualizadas:a.length}}window.refrescarGestionV2=()=>{let e=uo(La);return{...e,resumen:ha.summary(e.guias,{},Kl())}};
+function yp(e){let t=ha.pdvKey(e),r=Ut.catalogo.filter(n=>ha.pdvKey(n.pdv)===t);if(r.length===1)return r[0];let a=Ut.catalogo.filter(n=>Array.isArray(n.aliases)&&n.aliases.includes(t));return a.length===1?a[0]:null}function Ep(e,t){return!t?.length||t.map(ha.norm).includes(ha.norm(e.region)||"SIN REGION")}async function gestionAvisos43(accion,datos){
+ const {data,error}=await po.rpc('pdv_gestion_43',{accion,datos});
+ if(error)throw Error('Atenciones PDV · '+error.message);
+ return data;
+}
+const claveAviso43=v=>String(v??'').trim().toUpperCase();
+async function estadosAvisos43(){
+ const mapa=new Map();let desde='';
+ for(;;){
+  const page=await gestionAvisos43('estado',{desde});
+  for(const x of page)mapa.set(x.guia,x);
+  if(page.length<1000)break;
+  desde=page.at(-1).guia;
+ }
+ return mapa;
+}
+window.estadosAvisos43=estadosAvisos43;
+function construirAvisos43(registros,revision){
+ const tarjetas=Object.create(null);
+ if(revision.visible&&revision.cierre!=='SI'){
+   const modelos=uo(registros,Date.now(),Kl()).guias;
+   for(const x of modelos){
+    const guia=claveAviso43(x.guia),pdv=ha.pdvKey(x.pdv);
+    const casos=x.casosResumen.filter(c=>ha.pdvKey(c.pdv)===pdv);
+    const brecha=casos.some(c=>/^(brecha|mayor)/.test(c.categoria));
+    const cola=casos.some(c=>/^(h[0-9]|enColaLarga)/.test(c.categoria));
+    if(!pdv||x.pdvSinResolver||(!brecha&&!cola))throw Error('Verifica el PDV asignado a '+guia+' antes de notificar.');
+    tarjetas[guia]={pdv,brecha,cola,area:x.area||'',region:x.region||'',repartidor:String(x.empleadoEntrega43??x.repartidor??'').trim(),distrito:x.dsto||'',escaneo:x.tipoTrackBreakV2||x.tipoEscaneoExportacion||x.tipoEscaneoReciente||'',fechaEscaneo:x.fechaTrackBreakV2||x.fechaEscaneoExportacion||x.ultimaOperacion||'',entrada:x.tiempoEntradaExportacion||'',brechaMs:brecha?a4(fechaBrechaTrackBreakV2(x,x.pdv)):null,colaMs:cola?a4(x.tiempoEntradaExportacion):null,comentario:revision.texto||'',reenviar:!x.comentarioVisiblePDV};
+   }
+ }
+ return {revision,tarjetas};
+}
+
+async function Pc(e,t=!1){if(!t&&Ut?.perfil?.rol!=="ADMINISTRADOR")throw new Error("Solo el administrador puede guardar la revisión principal.");let a=(e.seleccion||[{fila:e.fila,guia:e.guia}]).map(c=>{let l=La.find(f=>Number(f.fila)===Number(c.fila)&&f.guia===c.guia)||La.find(f=>f.guia===c.guia&&(!c.pdv||f.pdv===c.pdv))||La.find(f=>f.guia===c.guia);if(!l)throw new Error("Guía no disponible. Actualice la tabla.");return l}),n=t?e.observacion:e.comentario;if(t&&Ut.perfil.rol==="PDV")throw new Error("Los PDV ya no pueden registrar comentarios.");if(!t&&Ut.perfil.rol==="ENCARGADO"&&a.some(c=>String(n||"")!==String(c.comentario||"")))throw new Error("Solo el administrador puede editar el comentario principal.");let i=!!(e.comentarioVisiblePDV||e.notificacion===!0||e.notificacion==="SI"),revision43={seleccion:a.map(c=>({guia:c.guia,revision:c.gestionRevision})),texto:n,cierre:e.cierre,visible:i},s=window.V16_GESTION_V2&&!t?await gestionAvisos43("gestionar",construirAvisos43(a,revision43)):await ra("gestionar",revision43),o=t?{observacionPDV:n,fechaPDV:s.fechaPDV}:{comentario:n,cerro:e.cierre,estado:e.cierre==="SI"?"FINALIZADO":"EN PROCESO",fecha:s.fecha,comentarioVisiblePDV:i};a.forEach(c=>Object.assign(c,o,{gestionRevision:c.gestionRevision+1}));if(!t&&e.guardarClasificacion===!0){let r=String(e.subcampo1||""),d=String(e.subcampo2||""),u=a.map(c=>({guia:c.guia,pdv:c.pdv,area:c.area,region:c.region,subcampo1:r,subcampo2:d})),h=0;for(let m=0;m<u.length;m+=500){let{error:g}=await po.rpc("v16_gestion_v2_comentarios",{accion:"guardar_clasificaciones",payload:{registros:u.slice(m,m+500)}});if(g)throw new Error("El comentario se guardó, pero la clasificación solo se confirmó para "+h+" de "+u.length+" guías. Reintenta la gestión. "+g.message);h+=Math.min(500,u.length-m)}a.forEach(c=>Object.assign(c,{subcampo1:r,subcampo2:d}));o.subcampo1=r;o.subcampo2=d}return a.forEach(c=>Object.assign(c,o)),{...s,...o,observacion:n,cierre:e.cierre,filas:a.map(c=>c.fila),cantidad:a.length,actualizadas:a.length}}window.refrescarGestionV2=()=>{let e=uo(La);return{...e,resumen:ha.summary(e.guias,{},Kl())}};
 // V18.36: cálculo cooperativo, con reloj y permisos consistentes durante toda la pasada.
 // Solo Gestión V2 utiliza el nuevo método. Los demás portales conservan la API existente.
 window.refrescarGestionV2Async=async(puedeContinuar=()=>true)=>{

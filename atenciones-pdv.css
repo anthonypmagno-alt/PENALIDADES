@@ -1,0 +1,29 @@
+#pdvNav,.pdvActions,.inboxHead,.pdvTop{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+#pdvNav{padding:4px;background:#eaf0f6;border-radius:12px;margin:14px 0}
+#pdvNav button{flex:1;padding:10px 4px;border:0;background:transparent;color:#294561;font-size:13px;font-weight:700}
+#pdvNav button[aria-pressed=true]{background:#153452;color:white;border-radius:9px}
+#pdvInbox h2,#pdvDialog h2{font-size:18px;margin:8px 0}
+#pdvInbox button,#pdvDialog button{border-radius:8px;font-weight:700;padding:8px 11px;font-size:13px;min-height:38px}
+#pdvInbox button:not(.primary),#pdvDialog button:not(.primary){background:white;color:#1e4973;border:1px solid #ccd8e4}
+#pdvInfo,#pdvPrompt{font-size:13px;color:#465f75}
+#pdvInbox details{margin:10px 0;border:1px solid #dae2eb;border-radius:10px;background:white;overflow:hidden}
+#pdvInbox summary{background:#f1f5fa;cursor:pointer;font-weight:700;padding:12px;overflow-wrap:anywhere}
+#pdvInbox .category{font-size:15px;margin:18px 0 6px;padding-left:9px;border-left:4px solid #cc4141}
+#pdvInbox .queue{border-color:#dc901b}
+.pdvActions{padding:8px 10px}
+#pdvInbox input[type=checkbox]{width:19px;height:19px;margin:0;accent-color:#155b98}
+#pdvInbox label{display:flex;align-items:center;gap:6px;font-size:13px;margin:0}
+.pdvCard{padding:14px 12px;border-top:1px solid #d7e1eb;overflow-wrap:anywhere}
+.pdvCard strong{font:700 15px monospace}
+.pdvCard p{margin:6px 0;white-space:pre-line;font-size:13px}
+.pdvCard .pdvText{background:#eff5fb;border-radius:8px;padding:9px}
+.pdvCard .pdvReply{background:#e4f5ed;border-radius:8px;padding:9px}
+.pdvCard small{font-weight:700;color:#445f7a}
+.pdvCard .urgent,#pdvError{color:#a12626}
+.pdvCard canvas{display:block;max-width:100%;height:auto;margin:0 auto;image-rendering:pixelated}
+#pdvDialog{width:min(92vw,440px);border:0;border-radius:16px;padding:18px;color:#16344e}
+#pdvDialog::backdrop{background:#0a213b99}
+#pdvDialog textarea{margin:6px 0;width:100%;font:16px system-ui;border-radius:8px;padding:8px}
+#pdvDialog .pdvActions{padding:0}
+#pdvNav[hidden],#pdvInbox[hidden],#pdvDaily[hidden],#pdvInbox [hidden]{display:none!important}
+@media(max-width:500px){.public-shell{padding:7px}.public-shell .panel{padding:12px}#pdvNav button{font-size:12px}}

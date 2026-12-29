@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Gestión de exoneraciones de penalidades por periodo y PDV">
-  <title>Penalidades V3.4 · Revisión de Guías V16</title>
+  <title>Penalidades V3.4.1 · Revisión de Guías V16</title>
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -276,7 +276,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="mark">EX</div>
-        <div><div class="eyebrow">Portal V16 · Penalidades V3.4 · Gestión masiva por PDV</div><h1>Penalidades y exoneraciones</h1></div>
+        <div><div class="eyebrow">Portal V16 · Penalidades V3.4.1 · Gestión masiva por PDV</div><h1>Penalidades y exoneraciones</h1></div>
       </div>
       <div class="top-actions"><span id="moduleIdentity" class="note"></span><button type="button" class="btn" id="importStateBtn" disabled>Importar respaldo JSON</button><input id="stateBackupInput" type="file" accept=".json,application/json" hidden><button type="button" class="btn" id="exportStateBtn" disabled>Descargar respaldo</button><a class="btn" href="./gestion-v2.html">← Gestión de Guías V2</a></div>
     </header>
@@ -440,6 +440,7 @@
 #mas34 tr.chosen td{background:#e3f6f1}
 #mas34 label{display:grid;gap:4px;font-size:12px;font-weight:600;flex:1;min-width:114px}
 #mas34 :is(input:not([type=checkbox]),select){width:100%;min-width:0;max-width:100%;height:34px;border:1px solid #b8c9da;border-radius:6px;padding:5px;background:white;color:#193451}
+#mas34 #filter34 label:nth-child(5){flex:1.8;min-width:210px}
 #mas34 select[multiple]{height:66px}
 #mas34 input[type=checkbox]{width:16px;height:16px;vertical-align:middle;accent-color:#087f72}
 #mas34 .go,#open34{background:#08786d;color:white;border:0}
@@ -456,7 +457,7 @@
 <div id="work34" hidden>
 <div class="line" id="filter34"></div>
 <div class="line" style="padding-top:0"><input id="q34" style="width:200px" placeholder="Buscar guía" aria-label="Buscar guía"><button class="btn" id="clear34">Limpiar filtros</button><span id="count34"></span><button class="btn" id="prev34">Anterior</button><button class="btn" id="next34">Siguiente</button><small>Usa Ctrl para elegir varios valores. Al cambiar filtros se limpia la selección de guías.</small></div>
-<div class="box"><table><thead><tr><th><input type="checkbox" id="all34" aria-label="Seleccionar todas las filtradas" title="Seleccionar todas las páginas filtradas"></th><th>PDV</th><th>Guía</th><th>Penalidad</th><th>Brecha / SLA</th><th>Firma</th><th>Motivo actual</th><th class="num">Actual</th><th class="num">Base S/</th></tr></thead><tbody id="rows34"></tbody></table></div>
+<div class="box"><table><thead><tr><th><input type="checkbox" id="all34" aria-label="Seleccionar todas las filtradas" title="Seleccionar todas las páginas filtradas"></th><th>PDV</th><th>Guía</th><th>Penalidad</th><th>Brecha / SLA</th><th>Tipo de operación más reciente</th><th>Firma</th><th>Motivo actual</th><th class="num">Actual</th><th class="num">Base S/</th></tr></thead><tbody id="rows34"></tbody></table></div>
 <div class="line"><label style="flex:3">Motivo del catálogo<select id="reason34"></select></label><label>Exoneración (%)<input type="number" min="0" max="100" step="0.01" id="pct34"></label><label style="flex:3">Observación opcional<input id="note34" maxlength="1000" placeholder="Se guardará en cada penalidad elegida"></label></div>
 <div class="box sums"><table><thead><tr><th>PDV</th><th>Marcadas</th><th>Base S/</th><th>Exonerado actual S/</th><th>Exonerado nuevo S/</th><th>Saldo nuevo S/</th></tr></thead><tbody id="sum34"></tbody></table></div>
 <div style="padding:0 16px 8px">Vista previa de las penalidades marcadas, antes de ajustes globales de liquidación. Se mantienen las retenciones.</div>
@@ -1460,7 +1461,7 @@
       const el=k=>$(k+'34'), modal=el('mas'), show=t=>el('ms').textContent=t, h=escapeHtml;
       const columns=[
         ['PDV',e=>e.r.pdv],['Penalidad',e=>txt(e.x.penalty)],['Motivo actual',e=>txt(e.x.reason)||'Sin motivo'],
-        ['Brecha / SLA',e=>breachSlaLabel(e.x)],['Firma',e=>txt(e.x.signature)],['Escaneo',e=>txt(e.x.scanType)],
+        ['Brecha / SLA',e=>breachSlaLabel(e.x)],['Tipo de operación más reciente',e=>e.x.latestOperation||'Sin dato'],['Firma',e=>txt(e.x.signature)],['Escaneo',e=>txt(e.x.scanType)],
         ['Evaluación',e=>evaluationOptions().find(v=>v.value===evaluationStatus(e.x)).label]
       ];
       let rows=[],filtered=[],marked=new Set(),page=0,busy=false,blocked=false,period='',active=[],options=[],lastType='',notice='';
@@ -1488,9 +1489,9 @@
         el('rows').innerHTML=filtered.slice(page*size,(page+1)*size).map((e,i)=>{
           const x=e.x,checked=marked.has(e);
           return '<tr class="'+(checked?'chosen':'')+'"><td><input type="checkbox" data-pos="'+(page*size+i)+'" aria-label="Marcar '+h(x.tracking)+'" '+(checked?'checked':'')+'></td>'+
-            [e.r.pdv,x.tracking,x.penalty,breachSlaLabel(x),x.signature,x.reason].map(v=>'<td>'+h(v||'—')+'</td>').join('')+
+            [e.r.pdv,x.tracking,x.penalty,breachSlaLabel(x),x.latestOperation||"Sin dato",x.signature,x.reason].map(v=>'<td>'+h(v||'—')+'</td>').join('')+
             '<td class="num">'+exemptionPercent(x)+'%</td><td class="num">'+fmtMoney(e.amount)+'</td></tr>';
-        }).join('')||'<tr><td colspan="9">Sin resultados para estos filtros.</td></tr>';
+        }).join('')||'<tr><td colspan="10">Sin resultados para estos filtros.</td></tr>';
       }
       const choice=()=>options.find(m=>String(m.id)===el('reason').value);
       function setPct(){

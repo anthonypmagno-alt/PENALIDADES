@@ -8,13 +8,21 @@ async function test(fail){
  const records=['ANC-03','ANC-04','ANC-05','ANC-06','ANC-07'].map((pdv,i)=>({pdv,id:pdv,period:i===4?'2026-12':'2026-11',status:i===2?'finalizado':'en_proceso',isSimulation:i===3,items:null,summary:{count:i===0?502:1}}));
  const calls=[],state={records,slaRates:{}},selectedRecordIds=new Set(records.map(r=>r.id));
  const ctx={state,selectedRecordIds,$,appReady:true,cloudMode:true,catalogCanExecute:()=>true,catalogBusy:false,catalogPending:()=>false,slaRatesSaving:false,cloudPending:false,onlyNonExempt:false,notify:()=>{},periodLabel:x=>x,filteredRecords:()=>records,confirm:()=>true,exoV2BaselineItemsById:new Map(),fmtMoney:n=>n.toFixed(2),fmtCount:String,breachSlaLabel:()=>'-',catalogRows:[{id:'1',actualizado_en:'now',tipo_key:'EXCEDE EL SLA',activo:true,motivo:'Prueba',porcentaje:75,flexible:true}],catalogLoad:async()=>{},catalogType:()=> 'EXCEDE EL SLA',
- fetchStoredRecordItems:async id=>Array.from({length:id==='ANC-03'?502:1},(_,i)=>({id:id+i,tracking:'TEST'+i,pdv:id,penalty:'Excede SLA',cost:10,exemptionPercent:0,retentionPercent:5})),
+ fetchStoredRecordItems:async id=>Array.from({length:id==='ANC-03'?502:1},(_,i)=>({id:id+i,tracking:'TEST'+i,latestOperation:i===0?'Salida TR1/2 a destino':i===1?'Entrega':null,pdv:id,penalty:'Excede SLA',cost:10,exemptionPercent:0,retentionPercent:5})),
  exoSupabaseClient:{rpc:async(k,v)=>{assert.equal(k,'pen_masiva_aplicar_34');calls.push(v);if(fail&&calls.length===2)return {error:{message:'Conflicto'}};return {data:v.p_guias.map(x=>({guia_id:x.id,aplicado:v.p_porcentaje,motivo:'Prueba',modificado_en:'now'}))}}}};
  const deps=app.split('\n').filter(s=>/^    (const (escapeHtml|norm|txt) =|function (clampPercent|retentionPercent|exemptionPercent|penaltyAmount|configuredSlaRate|isSlaRateItem|slaSubtypeKey|liquidationAmountValue|slaPdvKey|sumMoney|roundMoney|evaluationStatus|evaluationOptions)\()/.test(s)).join('\n');
  vm.runInNewContext(deps+'\n'+js,ctx);
  await $('open34').onclick();assert(!$('mas34').open);
  selectedRecordIds.delete('ANC-07');await $('open34').onclick();
  assert.equal($('work34').hidden,false,$('ms34').textContent);assert.equal(records[2].items,null);assert.equal(records[3].items,null);
+ assert.match($('filter34').innerHTML,/Tipo de operación más reciente/);
+ const op=$('mf4');
+ op.selectedOptions=[{value:'Salida TR1/2 a destino'}];$('filter34').onchange();
+ assert.match($('count34').textContent,/^2 penalidades/);assert.match($('rows34').innerHTML,/Salida TR1.2 a destino/);
+ $('all34').checked=true;$('all34').onchange();assert.match($('sum34').innerHTML,/20.00/);
+ op.selectedOptions.push({value:'Entrega'});$('filter34').onchange();assert.match($('count34').textContent,/^3 penalidades/);assert.equal($('sum34').innerHTML,'');
+ op.selectedOptions=[{value:'Sin dato'}];$('filter34').onchange();assert.match($('count34').textContent,/^500 penalidades/);
+ op.selectedOptions=[];$('filter34').onchange();
  $('q34').value='TEST500';$('q34').oninput();assert.match($('count34').textContent,/^1 penalidad/);
  $('clear34').onclick();$('all34').checked=true;$('all34').onchange();$('reason34').value='1';$('reason34').onchange();
  assert.match($('sum34').innerHTML,/3772.50/);assert.equal(calls.length,0);assert.equal($('save34').disabled,false);

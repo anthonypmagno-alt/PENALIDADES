@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Gestión de exoneraciones de penalidades por periodo y PDV">
-  <title>Penalidades · Revisión de Guías V16</title>
+  <title>Penalidades V3.4 · Revisión de Guías V16</title>
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -276,7 +276,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="mark">EX</div>
-        <div><div class="eyebrow">Portal V16 · Penalidades V3.3 · Catálogo de motivos</div><h1>Penalidades y exoneraciones</h1></div>
+        <div><div class="eyebrow">Portal V16 · Penalidades V3.4 · Gestión masiva por PDV</div><h1>Penalidades y exoneraciones</h1></div>
       </div>
       <div class="top-actions"><span id="moduleIdentity" class="note"></span><button type="button" class="btn" id="importStateBtn" disabled>Importar respaldo JSON</button><input id="stateBackupInput" type="file" accept=".json,application/json" hidden><button type="button" class="btn" id="exportStateBtn" disabled>Descargar respaldo</button><a class="btn" href="./gestion-v2.html">← Gestión de Guías V2</a></div>
     </header>
@@ -335,7 +335,7 @@
       </div>
       <div class="group-management">
         <div class="group-create"><div class="field"><label for="groupNameInput">Crear grupo de liquidaciones</label><input id="groupNameInput" type="text" maxlength="80" placeholder="Ej. Áncash"></div><button type="button" class="btn primary" id="createGroupBtn">Crear grupo</button></div>
-        <div class="group-assign"><span id="recordSelectionCount" class="group-selection-count">0 liquidaciones seleccionadas</span><div class="field"><label for="bulkGroupSelect">Agregar seleccionadas a</label><select id="bulkGroupSelect"><option value="">Selecciona un grupo</option><option value="__SIN_GRUPO__">Sin grupo</option></select></div><button type="button" class="btn" id="assignGroupBtn" disabled>Asignar grupo</button><button type="button" class="btn" id="clearRecordSelectionBtn">Limpiar selección</button></div>
+        <div class="group-assign"><button type="button" class="btn" id="open34" disabled>Gestionar penalidades seleccionadas</button><span id="recordSelectionCount" class="group-selection-count">0 liquidaciones seleccionadas</span><div class="field"><label for="bulkGroupSelect">Agregar seleccionadas a</label><select id="bulkGroupSelect"><option value="">Selecciona un grupo</option><option value="__SIN_GRUPO__">Sin grupo</option></select></div><button type="button" class="btn" id="assignGroupBtn" disabled>Asignar grupo</button><button type="button" class="btn" id="clearRecordSelectionBtn">Limpiar selección</button></div>
       </div>
       <div class="table-wrap">
         <table class="data-table" id="recordsTable">
@@ -425,7 +425,45 @@
  </dialog>
  <dialog id="penApplyDialog" class="pen-cat-dialog" aria-labelledby="penApplyTitle"><div class="pen-cat-bar" style="justify-content:space-between"><h2 id="penApplyTitle">Aplicar motivo predefinido</h2><button class="btn" type="button" id="penApplyClose">Cerrar</button></div><p id="penApplySelection"></p>
  <form id="penApplyForm" class="pen-cat-form"><label class="pen-cat-wide">Motivo<select id="penApplyReason" required></select></label><label>Porcentaje predeterminado<input id="penApplyDefault" readonly></label><label>Porcentaje a aplicar (%)<input id="penApplyPct" type="number" min="0" max="100" step="0.01" required></label><button type="button" class="btn" id="penApplyReset">Restablecer porcentaje</button><label class="pen-cat-wide">Observaciones adicionales<textarea id="penApplyNote" maxlength="1000" rows="3"></textarea></label><div class="pen-cat-preview pen-cat-wide"><div>Base aplicada<strong id="penApplyBase">—</strong></div><div>Exonerado<strong id="penApplyExempt">—</strong></div><div>Penalidad restante<strong id="penApplyBalance">—</strong></div></div><p class="pen-cat-note pen-cat-wide">Se guardará directamente en Supabase. Se conserva la retención actual de cada guía. Las decisiones anteriores se sustituyen únicamente en la selección confirmada.</p><button class="btn primary pen-cat-wide" type="submit" id="penApplySave">Confirmar y guardar</button></form><div id="penApplyStatus" class="pen-cat-status" role="status"></div></dialog>
- <script type="text/plain" id="appLogic">
+ <style>
+#mas34{width:min(1480px,96vw);max-width:96vw;max-height:94vh;padding:0;border:0;border-radius:14px;background:#f4f7fb;color:#18334d;font:13px system-ui;box-shadow:0 18px 80px #00172a44}
+#mas34::backdrop{background:#11294299}
+#mas34 header,#mas34 footer,#mas34 .line{position:static;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px}
+#mas34 header{background:#173755;color:white;justify-content:space-between}
+#mas34 header strong{font-size:18px}
+#mas34 .box{margin:8px 16px;background:white;border:1px solid #dbe4ef;border-radius:8px;overflow:auto;max-height:30vh}
+#mas34 .sums{max-height:17vh}
+#mas34 table{min-width:760px;width:100%;table-layout:auto;border-collapse:separate;border-spacing:0}
+#mas34 :is(td,th){text-align:left;padding:6px 9px;white-space:normal;font-size:12px;height:auto;position:static}
+#mas34 th{position:sticky;top:0;background:#e6eef7;color:#223b54;z-index:1}
+#mas34 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#mas34 tr.chosen td{background:#e3f6f1}
+#mas34 label{display:grid;gap:4px;font-size:12px;font-weight:600;flex:1;min-width:114px}
+#mas34 :is(input:not([type=checkbox]),select){width:100%;min-width:0;max-width:100%;height:34px;border:1px solid #b8c9da;border-radius:6px;padding:5px;background:white;color:#193451}
+#mas34 select[multiple]{height:66px}
+#mas34 input[type=checkbox]{width:16px;height:16px;vertical-align:middle;accent-color:#087f72}
+#mas34 .go,#open34{background:#08786d;color:white;border:0}
+#mas34 button:disabled,#open34:disabled{opacity:.48;cursor:not-allowed}
+#mas34 button{white-space:normal}
+#mas34 footer{position:sticky;bottom:0;background:white;border-top:1px solid #d5dfeb;z-index:2}
+#ms34{flex:1;min-width:210px;font-weight:600}
+#scope34{padding:10px 16px 0;color:#37516a}
+#mas34[aria-busy=true] :is(input,button,select){pointer-events:none}
+</style>
+<dialog id="mas34" aria-labelledby="ttl34">
+<header><strong id="ttl34">Gestión masiva de penalidades</strong><button class="btn" id="close34">Cerrar</button></header>
+<div id="scope34"></div>
+<div id="work34" hidden>
+<div class="line" id="filter34"></div>
+<div class="line" style="padding-top:0"><input id="q34" style="width:200px" placeholder="Buscar guía" aria-label="Buscar guía"><button class="btn" id="clear34">Limpiar filtros</button><span id="count34"></span><button class="btn" id="prev34">Anterior</button><button class="btn" id="next34">Siguiente</button><small>Usa Ctrl para elegir varios valores. Al cambiar filtros se limpia la selección de guías.</small></div>
+<div class="box"><table><thead><tr><th><input type="checkbox" id="all34" aria-label="Seleccionar todas las filtradas" title="Seleccionar todas las páginas filtradas"></th><th>PDV</th><th>Guía</th><th>Penalidad</th><th>Brecha / SLA</th><th>Firma</th><th>Motivo actual</th><th class="num">Actual</th><th class="num">Base S/</th></tr></thead><tbody id="rows34"></tbody></table></div>
+<div class="line"><label style="flex:3">Motivo del catálogo<select id="reason34"></select></label><label>Exoneración (%)<input type="number" min="0" max="100" step="0.01" id="pct34"></label><label style="flex:3">Observación opcional<input id="note34" maxlength="1000" placeholder="Se guardará en cada penalidad elegida"></label></div>
+<div class="box sums"><table><thead><tr><th>PDV</th><th>Marcadas</th><th>Base S/</th><th>Exonerado actual S/</th><th>Exonerado nuevo S/</th><th>Saldo nuevo S/</th></tr></thead><tbody id="sum34"></tbody></table></div>
+<div style="padding:0 16px 8px">Vista previa de las penalidades marcadas, antes de ajustes globales de liquidación. Se mantienen las retenciones.</div>
+</div>
+<footer><span id="ms34" role="status"></span><button id="save34" class="btn go" disabled>Guardar cambios masivos</button></footer>
+</dialog>
+<script type="text/plain" id="appLogic">
   (() => {
     'use strict';
     const emptyState = () => ({version:1,serverRevision:0,sources:{penalties:null,breaches:null,guides:null,zones:null},records:[],groups:[],deletedRecords:{},slaRates:{},slaRateSubtypes:{},slaRatesSupported:false});
@@ -966,7 +1004,7 @@
     // Solo expone los identificadores marcados; la exportación consulta los datos autorizados en Supabase.
     window.penalidadesSeleccionExportacion = () => ({ready:appReady, ids:[...selectedRecordIds]});
     function updateRecordGroupSelectionControls(visibleRecords){
-      const count=selectedRecordIds.size;$('recordSelectionCount').textContent=`${fmtCount(count)} ${count===1?'liquidación seleccionada':'liquidaciones seleccionadas'}`;$('assignGroupBtn').disabled=!appReady||count===0;$('clearRecordSelectionBtn').disabled=!appReady||count===0;
+      const count=selectedRecordIds.size;$('open34').disabled=!appReady||!count||!catalogCanExecute()||!cloudMode;$('recordSelectionCount').textContent=`${fmtCount(count)} ${count===1?'liquidación seleccionada':'liquidaciones seleccionadas'}`;$('assignGroupBtn').disabled=!appReady||count===0;$('clearRecordSelectionBtn').disabled=!appReady||count===0;
       const allSelected=visibleRecords.length>0&&visibleRecords.every(record=>selectedRecordIds.has(record.id));$('selectAllVisibleRecords').checked=allSelected;$('selectAllVisibleRecords').indeterminate=!allSelected&&visibleRecords.some(record=>selectedRecordIds.has(record.id));
       document.dispatchEvent(new Event('penalidades:seleccion-registros'));
     }
@@ -1416,6 +1454,161 @@
     async function catalogOpenApply(ids){if(!catalogCanExecute()||catalogBusy)return;if(catalogPending())return notify('Guarda los cambios pendientes y espera que se confirme el guardado antes de aplicar un motivo del catálogo.',true);const record=currentRecord();if(!record||!Array.isArray(record.items))return;const items=record.items.filter(x=>ids.includes(x.id));if(!items.length)return notify('Selecciona al menos una penalidad.',true);const types=new Set(items.map(x=>catalogType(x.penalty)));if(types.size!==1)return notify('Selecciona penalidades de un solo tipo para aplicar un motivo predefinido.',true);catalogApplication={record,items,type:[...types][0]};const request=catalogApplication;$('penApplySelection').textContent=`${items.length} penalidades · ${items[0].penalty} · ${record.pdv} · ${record.period}`;$('penApplyReason').innerHTML='';$('penApplyNote').value='';$('penApplySave').disabled=true;catalogStatus('penApplyStatus','Cargando motivos…');$('penApplyDialog').showModal();try{await catalogLoad();if(catalogApplication!==request||!$('penApplyDialog').open)return;const opts=catalogRows.filter(m=>m.activo&&m.tipo_key===request.type);$('penApplyReason').innerHTML=opts.map(m=>`<option value="${escapeHtml(m.id)}">${escapeHtml(m.motivo)} (${escapeHtml(m.porcentaje)}%)</option>`).join('');catalogSetDefault();catalogStatus('penApplyStatus',opts.length?'':'No hay motivos activos para este tipo. El administrador puede crearlos en el catálogo.');}catch(e){catalogStatus('penApplyStatus',e.message);}}
     $('penCatalogApplyBtn').addEventListener('click',()=>catalogOpenApply([...selectedIds]));$('detailBody').addEventListener('click',e=>{const id=e.target.closest('[data-catalog-apply]')?.dataset.catalogApply;if(id)catalogOpenApply([id]);});$('penApplyReason').addEventListener('change',catalogSetDefault);$('penApplyPct').addEventListener('input',catalogPreview);$('penApplyReset').addEventListener('click',catalogSetDefault);$('penApplyClose').addEventListener('click',()=>{if(!catalogBusy)$('penApplyDialog').close();});$('penApplyDialog').addEventListener('cancel',e=>{if(catalogBusy)e.preventDefault();});$('penApplyDialog').addEventListener('close',()=>{if(!catalogBusy)catalogApplication=null;});
     $('penApplyForm').addEventListener('submit',async e=>{e.preventDefault();const a=catalogApplication,m=catalogApplicationChoice(),pct=Number($('penApplyPct').value);if(!a||!m||catalogBusy||!catalogCanExecute()||catalogPending()||currentRecord()!==a.record||$('penApplySave').disabled)return catalogStatus('penApplyStatus','No se puede aplicar. Guarda cambios y vuelve a abrir el formulario.');if(!confirm(`¿Aplicar ${pct}% · ${m.motivo} a ${a.items.length} penalidades?`))return;const obs=$('penApplyNote').value;catalogBusy=true;cloudInFlight=true;catalogPreview();updateCatalogButtons();$('penApplyClose').disabled=true;for(const id of ['penApplyReason','penApplyPct','penApplyReset','penApplyNote'])$(id).disabled=true;let done=0;try{for(let i=0;i<a.items.length;i+=500){const part=a.items.slice(i,i+500);catalogStatus('penApplyStatus',`Guardando ${done} de ${a.items.length}…`);const result=await catalogRpc('pen_catalogo_aplicar',{p_id:m.id,p_version:m.actualizado_en,p_porcentaje:pct,p_observacion:obs,p_guias:part.map(x=>({id:x.id,modificado_en:x.modifiedAt||'',retencion:retentionPercent(x)}))});if(!Array.isArray(result)||result.length!==part.length)throw Error('El servidor no confirmó todas las decisiones. Recarga la liquidación antes de reintentar.');const by=new Map(result.map(x=>[String(x.guia_id),x]));for(const x of part){const meta=by.get(String(x.id));if(!meta)throw Error('Falta confirmar una penalidad.');x.exemptionPercent=Number(meta.aplicado);x.exonerated=x.exemptionPercent>0;x.reason=meta.motivo;x.modifiedAt=meta.modificado_en;x.catalogDecision=meta;const old=exoV2BaselineItemsById.get(String(x.id));if(old)Object.assign(old,{exemptionPercent:x.exemptionPercent,exonerated:x.exonerated,reason:x.reason,modifiedAt:x.modifiedAt,catalogDecision:{...meta}});if(onlyNonExempt&&x.exonerated)selectedIds.delete(x.id);}done+=part.length;}catalogStatus('penApplyStatus',`${done} penalidades guardadas.`);$('penApplyDialog').close();notify(`${done} penalidades guardadas con motivo del catálogo.`);}catch(err){catalogStatus('penApplyStatus',`${done} de ${a.items.length} confirmadas. ${err.message} Las confirmadas se conservan. Recarga antes de reintentar las restantes.`);catalogApplication=null;}finally{cloudInFlight=false;catalogBusy=false;$('penApplyClose').disabled=false;for(const id of ['penApplyReason','penApplyPct','penApplyReset','penApplyNote'])$(id).disabled=false;catalogApplication=null;catalogPreview();refreshDecisionPickers();renderMetricsAndBreakdown();renderDetailRows();renderSummary();if(cloudPending)setTimeout(flushCloudSave,0);}});
+
+    // Gestión de varios PDV. La selección usa el id de la penalidad, no el número de guía.
+    (()=>{
+      const el=k=>$(k+'34'), modal=el('mas'), show=t=>el('ms').textContent=t, h=escapeHtml;
+      const columns=[
+        ['PDV',e=>e.r.pdv],['Penalidad',e=>txt(e.x.penalty)],['Motivo actual',e=>txt(e.x.reason)||'Sin motivo'],
+        ['Brecha / SLA',e=>breachSlaLabel(e.x)],['Firma',e=>txt(e.x.signature)],['Escaneo',e=>txt(e.x.scanType)],
+        ['Evaluación',e=>evaluationOptions().find(v=>v.value===evaluationStatus(e.x)).label]
+      ];
+      let rows=[],filtered=[],marked=new Set(),page=0,busy=false,blocked=false,period='',active=[],options=[],lastType='',notice='';
+      const size=80, writable=()=>appReady&&cloudMode&&catalogCanExecute()&&!catalogBusy&&!catalogPending()&&!slaRatesSaving;
+      const status=r=>!r.isSimulation&&!String(r.id).includes('::SIM::')&&r.status!=='finalizado';
+      function lock(on){
+        busy=on;modal.setAttribute('aria-busy',String(on));el('work').inert=on;el('close').disabled=on;
+        if(on)el('save').disabled=true;
+      }
+      function buildFilters(){
+        el('filter').innerHTML=columns.map(([label],i)=>{
+          const values=Array.from(new Set(rows.map(e=>e.fields[i]))).sort((a,b)=>a.localeCompare(b,'es'));
+          return '<label>'+label+'<select multiple id="mf'+i+'" size="3">'+values.map(v=>'<option value="'+h(v)+'">'+h(v)+'</option>').join('')+'</select></label>';
+        }).join('');
+      }
+      function filter(){
+        const sels=columns.map((_,i)=>new Set([...$('mf'+i).selectedOptions].map(o=>o.value))),q=norm(el('q').value);
+        filtered=rows.filter(e=>(!q||norm(e.x.tracking).includes(q))&&sels.every((s,i)=>!s.size||s.has(e.fields[i])));
+        marked.clear();page=0;lastType='';draw();preview();
+      }
+      function draw(){
+        const pages=Math.max(1,Math.ceil(filtered.length/size));
+        el('prev').disabled=!page;el('next').disabled=page+1>=pages;
+        el('count').textContent=fmtCount(filtered.length)+(filtered.length===1?' penalidad':' penalidades')+' · Página '+(page+1)+' de '+pages;
+        el('rows').innerHTML=filtered.slice(page*size,(page+1)*size).map((e,i)=>{
+          const x=e.x,checked=marked.has(e);
+          return '<tr class="'+(checked?'chosen':'')+'"><td><input type="checkbox" data-pos="'+(page*size+i)+'" aria-label="Marcar '+h(x.tracking)+'" '+(checked?'checked':'')+'></td>'+
+            [e.r.pdv,x.tracking,x.penalty,breachSlaLabel(x),x.signature,x.reason].map(v=>'<td>'+h(v||'—')+'</td>').join('')+
+            '<td class="num">'+exemptionPercent(x)+'%</td><td class="num">'+fmtMoney(e.amount)+'</td></tr>';
+        }).join('')||'<tr><td colspan="9">Sin resultados para estos filtros.</td></tr>';
+      }
+      const choice=()=>options.find(m=>String(m.id)===el('reason').value);
+      function setPct(){
+        const m=choice();el('pct').value=m?m.porcentaje:'';el('pct').readOnly=!m||!m.flexible;
+      }
+      function preview(){
+        const all=el('all'),n=marked.size;
+        all.indeterminate=n>0&&n<filtered.length;all.checked=n>0&&n===filtered.length;all.disabled=!filtered.length||blocked;
+        const types=new Set(),groups=new Map();
+        let reviewed=0;
+        for(const e of marked){
+          types.add(catalogType(e.x.penalty));
+          if(evaluationStatus(e.x)!=='pendiente')reviewed++;
+          if(!groups.has(e.r))groups.set(e.r,[]);
+          groups.get(e.r).push(e);
+        }
+        const type=types.size===1?[...types][0]:'';
+        if(type!==lastType||!type){
+          lastType=type;options=catalogRows.filter(m=>type&&m.activo&&m.tipo_key===type);
+          el('reason').innerHTML='<option value="">Elegir motivo…</option>'+options.map(m=>'<option value="'+h(m.id)+'">'+h(m.motivo)+' ('+h(m.porcentaje)+'%)</option>').join('');
+          el('note').value='';setPct();
+        }
+        const m=choice(),pct=Number(el('pct').value);
+        const valid=m&&el('pct').value!==''&&el('pct').checkValidity()&&Number.isFinite(pct)&&pct>=0&&pct<=100&&(m.flexible||pct===Number(m.porcentaje));
+        const sums=[0,0,0,0];
+        const line=(label,num,values)=>'<tr><td>'+h(label)+'</td><td>'+fmtCount(num)+'</td>'+values.map((v,i)=>'<td class="num">'+(i>=2&&!valid?'—':fmtMoney(roundMoney(v)))+'</td>').join('')+'</tr>';
+        let body='';
+        for(const [r,items] of groups){
+          const base=sumMoney(items,e=>e.amount),old=sumMoney(items,e=>e.amount*exemptionPercent(e.x)/100),next=sumMoney(items,e=>e.amount*pct/100);
+          const vals=[base,old,next,roundMoney(base-next)];
+          vals.forEach((v,i)=>sums[i]+=v);body+=line(r.pdv,items.length,vals);
+        }
+        el('sum').innerHTML=n?line('Total · '+groups.size+' PDV',n,sums)+body:'';
+        const msg=!n?'Marca penalidades o usa la casilla del encabezado para todas las páginas filtradas.':types.size!==1?'Filtra un solo tipo de penalidad para aplicar un motivo.':!options.length?'No hay motivos activos para este tipo.':!valid?'Elige un motivo y un porcentaje válido.':reviewed?'Se actualizarán '+reviewed+' decisiones existentes.':'Listo para revisar.';
+        if(!blocked)show(notice+(n?fmtCount(n)+' seleccionadas · ':'')+msg);
+        el('save').disabled=busy||blocked||!writable()||!n||!valid;
+        return {groups,m,pct,reviewed};
+      }
+      async function open(){
+        if(busy||!writable())return notify('Verifica el permiso de ejecución y termina los guardados pendientes antes de gestionar.',true);
+        const chosen=state.records.filter(r=>selectedRecordIds.has(r.id));
+        if(!chosen.length||chosen.length!==selectedRecordIds.size)return notify('Actualiza la selección de liquidaciones.',true);
+        if(new Set(chosen.map(r=>r.period)).size!==1)return notify('Hay varios periodos marcados. Limpia la selección y marca un único periodo.',true);
+        active=chosen.filter(status);period=chosen[0].period;
+        if(!active.length)return notify('Solo has marcado liquidaciones finalizadas o simulaciones.',true);
+        const skipped=chosen.filter(r=>!status(r)).map(r=>r.pdv);
+        const visible=new Set(filteredRecords().map(r=>r.id)),hidden=active.filter(r=>!visible.has(r.id));
+        if(hidden.length&&!confirm('También están marcados fuera del filtro actual '+hidden.map(r=>r.pdv).join(', ')+'. ¿Incluirlos en la gestión?'))return;
+        el('scope').textContent=periodLabel(period)+' · '+active.length+' PDV · '+active.map(r=>r.pdv).join(', ')+(skipped.length?' · Excluidos por cierre o simulación ('+skipped.join(', ')+')':'')+(onlyNonExempt?' · Solo no exoneradas':'');
+        rows=[];blocked=false;notice='';el('work').hidden=true;el('q').value='';lock(true);modal.showModal();
+        try{
+          show('Consultando motivos…');await catalogLoad();
+          const seen=new Set();
+          for(const r of active){
+            show('Cargando '+r.pdv+' · '+(active.indexOf(r)+1)+' de '+active.length);
+            const items=await fetchStoredRecordItems(r.id);
+            if(!Array.isArray(items)||(r.summary?.count!=null&&Number(r.summary.count)!==items.length))throw Error('Detalle incompleto en '+r.pdv+'. Actualiza la página.');
+            for(const x of items){
+              if(!x.id||seen.has(String(x.id))||norm(x.pdv)!==norm(r.pdv)||(x.period&&x.period!==period))throw Error('Hay una asignación inválida en '+r.pdv+'. Actualiza la página.');
+              seen.add(String(x.id));
+              const e={r,x,amount:penaltyAmount({...x,period,pdv:r.pdv})};
+              rows.push(e);
+            }
+            r.items=items;
+          }
+          if(!writable())throw Error('Cambió la sesión o hay cambios pendientes.');
+          rows=rows.filter(e=>!onlyNonExempt||!exemptionPercent(e.x));
+          for(const e of rows)e.fields=columns.map(([,get])=>get(e)||'Sin dato');
+          buildFilters();el('work').hidden=false;lock(false);filter();
+        }catch(err){show(err.message||String(err));lock(false);}
+      }
+      async function save(){
+        if(busy||blocked||!writable())return;
+        const {groups,m,pct,reviewed}=preview();
+        if(el('save').disabled)return;
+        const total=marked.size,obs=el('note').value;
+        if(!confirm('¿Guardar '+m.motivo+' al '+pct+'% en '+total+' penalidades de '+groups.size+' PDV del periodo '+periodLabel(period)+'?\n'+[...groups].map(([r,list])=>r.pdv+' ('+list.length+')').join(', ')+'\nDecisiones existentes que se reemplazarán: '+reviewed+'. Se guardará por bloques independientes.'))return;
+        lock(true);catalogBusy=true;cloudInFlight=true;
+        const counts=new Map();let done=0,where='';
+        try{
+          for(const [r,list] of groups){
+            where=r.pdv;
+            for(let i=0;i<list.length;i+=500){
+              if(!catalogCanExecute()||!status(r)||r.period!==period||!state.records.includes(r))throw Error('Cambió el acceso o la liquidación.');
+              const part=list.slice(i,i+500);
+              show('Guardando '+where+' · '+done+' de '+total);
+              const {data,error}=await exoSupabaseClient.rpc('pen_masiva_aplicar_34',{p_registro:r.id,p_periodo:period,p_id:String(m.id),p_version:m.actualizado_en,p_porcentaje:pct,p_observacion:obs,p_guias:part.map(({x})=>({id:x.id,modificado_en:x.modifiedAt||'',retencion:retentionPercent(x)}))});
+              if(error)throw Error(error.code==='PGRST202'?'Instala 01_PENALIDADES_MASIVAS.sql en el proyecto de Penalidades.':error.message);
+              const by=new Map(Array.isArray(data)?data.map(v=>[String(v.guia_id),v]):[]);
+              if(by.size!==part.length||part.some(({x})=>Number(by.get(String(x.id))?.aplicado)!==pct))throw Error('Respuesta incompleta del servidor.');
+              for(const {x} of part){
+                const meta=by.get(String(x.id)),delta={exemptionPercent:pct,exonerated:pct>0,reason:meta.motivo,modifiedAt:meta.modificado_en,catalogDecision:meta};
+                Object.assign(x,delta);
+                const old=exoV2BaselineItemsById.get(String(x.id));if(old)Object.assign(old,delta);
+              }
+              done+=part.length;counts.set(where,i+part.length);
+            }
+          }
+          const detail=[...counts].map(([k,v])=>k+' ('+v+')').join(', ');
+          const saved=new Set(marked);rows=rows.filter(e=>!saved.has(e));buildFilters();el('q').value='';filter();
+          notice='';show(done+' penalidades confirmadas en '+groups.size+' PDV · '+detail+'. Las guardadas se retiraron de esta vista.');
+        }catch(err){
+          blocked=true;el('work').hidden=true;
+          show(done+' de '+total+' confirmadas. '+[...counts].map(([k,v])=>k+' ('+v+')').join(', ')+' · Se detuvo en '+where+'. '+(err.message||err)+' Recarga la página y verifica las restantes antes de reintentar.');
+        }finally{
+          catalogBusy=false;cloudInFlight=false;lock(false);el('save').disabled=true;
+          if(cloudPending)setTimeout(flushCloudSave,0);
+        }
+      }
+      el('open').onclick=open;el('close').onclick=()=>{if(!busy)modal.close()};
+      modal.oncancel=e=>{if(busy)e.preventDefault()};
+      modal.onclose=()=>{marked.clear();rows=[];active=[];filtered=[];selectedIds.clear();renderSummary();if(currentRecord()?.items)renderDetail();};
+      el('filter').onchange=filter;el('q').oninput=filter;el('clear').onclick=()=>{el('q').value='';buildFilters();filter()};
+      el('prev').onclick=()=>{page--;draw()};el('next').onclick=()=>{page++;draw()};
+      el('all').onchange=()=>{marked=new Set(el('all').checked?filtered:[]);draw();preview()};
+      el('rows').onchange=ev=>{const c=ev.target;if(c.dataset.pos===undefined)return;const e=filtered[+c.dataset.pos];if(c.checked)marked.add(e);else marked.delete(e);c.closest('tr').classList.toggle('chosen',c.checked);preview()};
+      el('reason').onchange=()=>{setPct();preview()};el('pct').oninput=preview;el('save').onclick=save;
+    })();
 
     init();
   })();

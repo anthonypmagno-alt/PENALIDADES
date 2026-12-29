@@ -27,3 +27,5 @@
 #pdvDialog .pdvActions{padding:0}
 #pdvNav[hidden],#pdvInbox[hidden],#pdvDaily[hidden],#pdvInbox [hidden]{display:none!important}
 @media(max-width:500px){.public-shell{padding:7px}.public-shell .panel{padding:12px}#pdvNav button{font-size:12px}}
+
+#pdvInbox .pdvCard canvas{display:block;width:min(174px,100%);aspect-ratio:1;height:auto;margin:10px auto 4px;background:white;image-rendering:pixelated}

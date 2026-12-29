@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261229-V18-43-ATENCIONES"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261229-V18-45-CASILLA"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261229-atencion43"></script>
+<script src="./bridge.js?v=20261229-notifica44"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261229-V18-43-ATENCIONES</title><meta name="app-build" content="20261229-V18-43-ATENCIONES">
+  <title>Gestión de guías V2 · 20261229-V18-45-CASILLA</title><meta name="app-build" content="20261229-V18-45-CASILLA">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -868,7 +868,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.43 <span class="build-stamp" id="buildStamp">Edición 20261229-V18-43-ATENCIONES</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.45 <span class="build-stamp" id="buildStamp">Edición 20261229-V18-45-CASILLA</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -1017,7 +1017,7 @@ JPE000033816809"></textarea><div><button type="button" onclick="aplicarListaGuia
         </div>
         <div class="bulk-toolbar">
           <div class="bulk-info"><b id="bulkCount">0 guías seleccionadas</b><br><span id="bulkRoleHelp">La gestión masiva aplica comentario, cierre y notificación al PDV.</span></div>
-          <div class="bulk-actions"><button class="secondary" onclick="seleccionarVisibles()">Seleccionar visibles</button><button class="secondary" onclick="copiarGuiasSeleccionadas('gestion')">Copiar guías seleccionadas</button><button class="secondary" onclick="limpiarSeleccion()">Limpiar selección</button><button id="btnPrintDetalleGestion" class="secondary" disabled="" onclick="verDetalleSeleccionadoGestion()">Imprimir detalle seleccionado</button><button id="btnTarjetaGuiaGestion" class="secondary" type="button" disabled onclick="abrirTarjetaGuiaGestion()">Tarjeta de guía</button><button id="btnPrintGestion" class="secondary" disabled="" onclick="verGuiasSeleccionadasGestion()">Imprimir guías seleccionadas</button><button id="btnBulkManage" class="small" disabled="" onclick="abrirGestionMasiva()">Gestionar seleccionadas</button><button id="btnBulkManagerComment" class="small" hidden="" disabled="" onclick="abrirComentarioGestionEncargadoMasivo()">Comentario de gestión masivo</button></div>
+          <div class="bulk-actions"><button class="secondary" onclick="seleccionarVisibles()">Seleccionar visibles</button><button class="secondary" onclick="copiarGuiasSeleccionadas('gestion')">Copiar guías seleccionadas</button><button class="secondary" onclick="limpiarSeleccion()">Limpiar selección</button><button id="btnPrintDetalleGestion" class="secondary" disabled="" onclick="verDetalleSeleccionadoGestion()">Imprimir detalle seleccionado</button><button id="btnTarjetaGuiaGestion" class="secondary" type="button" disabled onclick="abrirTarjetaGuiaGestion()">Tarjeta de guía</button><button id="btnPrintGestion" class="secondary" disabled="" onclick="verGuiasSeleccionadasGestion()">Imprimir guías seleccionadas</button><button id="btnBulkManage" class="small" disabled="" onclick="abrirGestionMasiva()">Gestionar seleccionadas</button><button id="btnAvisoEnc44" class="small" type="button" hidden disabled onclick="abrirAvisoEnc44()">Notificar al PDV</button><button id="btnBulkManagerComment" class="small" hidden="" disabled="" onclick="abrirComentarioGestionEncargadoMasivo()">Comentario de gestión masivo</button></div>
         </div>
         <div id="revisionEditContext" class="revision-edit-context hidden" role="status" aria-live="polite"><span id="revisionEditContextText"></span><button type="button" class="secondary" onclick="enfocarEdicionActiva()">Ir a guía</button></div>
         <div id="comentarioGestionEstado" class="source-note" role="status" aria-live="polite"></div>
@@ -1143,6 +1143,15 @@ JPE000033816809"></textarea><div><button type="button" onclick="aplicarListaGuia
   <div id="qrModal" class="modal" onclick="if(event.target===this)cerrarQR()"><div class="modal-card"><h3>CÓDIGO QR</h3><div id="qr"></div><div id="qrNumero" class="guide" style="margin-top:12px"></div><p id="qrDistrito" class="qr-district-label" hidden=""></p><button class="secondary" onclick="cerrarQR()">Cerrar</button></div></div>
   <div id="commentModal" class="modal" onclick="if(event.target===this)cerrarComentario()"><div class="modal-card modal-comment"><div class="comment-modal-heading"><h3 id="commentTitle">COMENTARIO DEL CASO</h3></div><section id="commentCriticalSummary" class="comment-critical-modal-summary" aria-live="polite"><div id="commentCriticalModalTitle" class="comment-critical-modal-title">Clasificación de paquetes críticos</div><div id="commentCriticalSummaryBody" class="comment-critical-modal-body"></div></section><label id="commentPdvLabel" for="commentText">Comentario del PDV</label><textarea id="commentText" maxlength="2000" placeholder="Escriba un comentario sobre los casos del PDV..."></textarea><div id="commentMeta" class="comment-meta"></div><div class="modal-actions"><button id="btnCancelComment" class="secondary" onclick="cerrarComentario()">Cancelar</button><button id="btnSaveComment" class="small" onclick="guardarComentario()">Guardar comentario</button></div></div></div><div id="resumenImagenModal" class="modal" onclick="if(event.target===this)cerrarImagenesResumen()"><div class="modal-card resumen-imagen-modal"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px"><div><h3 id="resumenImagenTitulo">IMÁGENES DEL PDV</h3><p class="resumen-imagen-help">Adjunta PNG, JPG o WebP de hasta 8 MB. Haz clic en una imagen para verla ampliada.</p></div><button type="button" class="secondary" onclick="cerrarImagenesResumen()">Cerrar</button></div><div class="resumen-imagen-upload"><label for="archivoImagenResumen" style="margin:0">Seleccionar imagen</label><input id="archivoImagenResumen" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" id="btnSubirImagenResumen" class="small" onclick="subirImagenResumen()">Cargar imagen</button></div><div id="resumenImagenEstado" class="resumen-imagen-status" role="status" aria-live="polite"></div><div id="resumenImagenGrid" class="resumen-imagen-grid"></div></div></div><div id="imagenResumenLightbox" class="imagen-lightbox" onclick="if(event.target===this)cerrarImagenResumenAmpliada()"><button type="button" class="secondary" onclick="cerrarImagenResumenAmpliada()">Cerrar</button><img id="imagenResumenAmpliada" alt="Imagen del resumen"></div>
   <div id="bulkModal" class="modal" onclick="if(event.target===this)cerrarGestionMasiva()"><div class="modal-card modal-bulk"><h3>GESTIÓN MASIVA</h3><div id="bulkModalCount" class="bulk-note"></div><div class="bulk-form"><label>SUBCAMPO 1</label><select id="bulkSubcampo1" onchange="actualizarOpcionesSubcampo2Masivo()" aria-label="Subcampo 1 para gestión masiva"></select><label>SUBCAMPO 2</label><select id="bulkSubcampo2" aria-label="Subcampo 2 para gestión masiva"></select><label>COMENTARIO PARA TODAS LAS GUÍAS</label><textarea id="bulkComment" maxlength="2000" placeholder="Ingrese el comentario que se registrará en todas las guías seleccionadas..."></textarea><div class="bulk-check-options"><label class="bulk-check-option"><input id="bulkCierre" type="checkbox" aria-label="Cerrar los casos seleccionados"><span><strong>Cierre de caso</strong><small>Marcado: finalizar los casos. Desmarcado: mantenerlos en proceso.</small></span></label><label class="bulk-check-option"><input id="bulkNotificacion" type="checkbox" aria-label="Mostrar el comentario al PDV"><span><strong>Notificación al PDV</strong><small>Marcado: mostrar el comentario. Desmarcado: mantenerlo oculto.</small></span></label></div></div><div class="modal-actions" style="margin-top:18px"><button class="secondary" onclick="cerrarGestionMasiva()">Cancelar</button><button id="btnSaveBulk" class="small" onclick="guardarGestionMasiva()">Aplicar a seleccionadas</button></div></div></div>
+  <dialog id="avisoEnc44" style="width:min(460px,94vw);border:0;padding:22px;border-radius:14px;color:#19334d;box-shadow:0 10px 50px #0f172a40">
+    <h3 style="margin-top:0">Notificar al PDV</h3>
+    <p id="resumenEnc44"></p><p>Los avisos pendientes se conservan. Las guías atendidas volverán a pendientes si las notificas nuevamente.</p>
+    <label for="textoEnc44">Mensaje para el PDV (opcional)</label>
+    <textarea id="textoEnc44" maxlength="1000" rows="4" style="width:100%;margin:8px 0" placeholder="Indica qué debe revisar el PDV"></textarea>
+    <small>Solo se envía este mensaje con la tarjeta. Los comentarios internos no se comparten.</small>
+    <div role="alert" id="errorEnc44" style="color:#a42025;margin:8px 0"></div>
+    <div class="modal-actions"><button class="secondary" id="cancelarEnc44" onclick="document.getElementById('avisoEnc44').close()">Cancelar</button><button class="small" id="enviarEnc44" onclick="enviarAvisoEnc44()">Enviar aviso</button></div>
+  </dialog>
   <div id="bulkManagerCommentModal" class="modal" onclick="if(event.target===this)cerrarComentarioGestionEncargadoMasivo()"><div class="modal-card modal-bulk"><h3>GESTIÓN MASIVA · COMENTARIO DE ENCARGADO</h3><div id="bulkManagerCommentCount" class="bulk-note"></div><p>Se actualizará únicamente el comentario de gestión del encargado. No se cambiarán comentarios del administrador, cierres ni notificaciones.</p><div class="bulk-form"><label for="bulkManagerComment">COMENTARIO DE GESTIÓN</label><textarea id="bulkManagerComment" maxlength="2000" placeholder="Escribe el comentario que se guardará en todas las guías seleccionadas..."></textarea></div><div class="modal-actions" style="margin-top:18px"><button class="secondary" onclick="cerrarComentarioGestionEncargadoMasivo()">Cancelar</button><button id="btnSaveBulkManagerComment" class="small" onclick="guardarComentarioGestionEncargadoMasivo()">Aplicar a seleccionadas</button></div></div></div>
 
 <script>
@@ -2619,7 +2628,30 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
 
   let versionCargaPortal=0;
   let mapaAvisos43=new Map(),versionAvisos43=0;
+  function pintarCasilla45(control){
+   const aviso=mapaAvisos43.get(control.dataset.notificar45);
+   const propio=aviso&&aviso.pdv===control.dataset.punto45;
+   const pendiente=propio&&aviso.estado==='PENDIENTE';
+   const cerrada=control.dataset.cerrada45==='1'||(propio&&aviso.estado==='FIRMADA');
+   control.checked=!!pendiente;
+   control.disabled=!!(pendiente||cerrada);
+   control.title=pendiente?'Ya hay una notificación pendiente para este PDV':cerrada?'Guía cerrada, firmada o sin PDV asignado':'Marcar para enviar la tarjeta al PDV';
+  }
+  function activarNotificacion45(control,fila){
+   if(!control.checked||sesion?.rol!=="ENCARGADO"){pintarCasilla45(control);return}
+   const x=guias.find(g=>Number(g.fila)===fila);
+   if(!x||String(x.guia).trim().toUpperCase()!==control.dataset.notificar45||String(x.pdv||'').trim().toUpperCase()!==control.dataset.punto45){
+    pintarCasilla45(control);toast('La guía cambió. Actualiza el detalle.',false);return;
+   }
+   abrirAvisoEnc44(fila);
+   if(!document.getElementById('avisoEnc44').open)pintarCasilla45(control);
+  }
+  document.getElementById('avisoEnc44').addEventListener('close',()=>{
+    envioEnc44=null;
+    document.querySelectorAll('[data-notificar45]').forEach(pintarCasilla45);
+  });
   function pintarAvisos43(root=document){
+   root.querySelectorAll('[data-notificar45]').forEach(pintarCasilla45);
    root.querySelectorAll('[data-aviso43]').forEach(el=>{
     const a=mapaAvisos43.get(el.dataset.aviso43);
     if(!a||a.pdv!==el.dataset.punto43){el.textContent='';return;}
@@ -3360,7 +3392,7 @@ function coincideFiltroResumenIndividual(x,seleccion,contexto){if(!seleccion)ret
     ["Imprimir guías seleccionadas", "Print selected guides", "打印所选指南"],
     ["Gestionar seleccionadas", "Manage selected", "管理所选项"],
     ["Comentario de gestión masivo", "Bulk management comment", "批量管理评论"],
-    ["La acción masiva del encargado actualiza solo su comentario de gestión.", "The supervisor's bulk action updates only their management comment.", "负责人的批量操作仅更新其管理评论。"],
+    ["Elige «Notificar al PDV» para enviar un aviso o «Comentario de gestión masivo» para guardar una nota interna.", "The supervisor's bulk action updates only their management comment.", "负责人的批量操作仅更新其管理评论。"],
     ["GESTIÓN MASIVA · COMENTARIO DE ENCARGADO", "BULK MANAGEMENT · SUPERVISOR COMMENT", "批量管理 · 负责人评论"],
     ["Se actualizará únicamente el comentario de gestión del encargado. No se cambiarán comentarios del administrador, cierres ni notificaciones.", "Only the supervisor's management comment will be updated. Administrator comments, closures, and notifications will not change.", "仅更新负责人的管理评论，不会更改管理员评论、结案或通知。"],
     ["COMENTARIO DE GESTIÓN", "MANAGEMENT COMMENT", "管理评论"],
@@ -3909,9 +3941,9 @@ function coincideFiltroResumenIndividual(x,seleccion,contexto){if(!seleccion)ret
       <td><span class="guide">${esc(x.guia)}</span><button type="button" class="qr" onclick="mostrarQR('${escJs(x.guia)}')">QR</button><button type="button" class="copy-guide" title="Copiar número de guía" onclick="copiarGuia('${escJs(x.guia)}')">📋 Copiar</button></td>
       <td>${esc(x.encargado)}</td><td>${esc(seleccionesResumen().length&&seleccionesResumen().every(s=>esColaInformativaV1827(s.categoria))?pdvsEnAlcanceSeleccionado(x).join(", "):x.pdv)}</td><td class="gestion-destination">${formatearDestinoGestion(x)}</td><td>${esc(x.area)}</td>
       <td><span class="state ${claseEstado(x.estado)}">${esc(x.estado)}</span>${bloqueTiempoEntrada(x)}<div class="date">${esc(x.fecha||"")}</div></td><td class="type-cell">${formatearTipo(x.tipo)}</td><td class="update-cell">${formatearUltimaActualizacion(x)}</td><td class="problem-combined-cell">${formatearProblemaUnificado(x)}</td>
-      <td class="edit"><div class="comment-taxonomy"><select id="subcampo1-${fila}" data-fila="${fila}" data-draft-field="subcampo1" aria-label="Subcampo 1" ${admin&&catalogoComentariosDisponible?"":"disabled"}>${opcionesSubcampo1Html(subcampo1Actual)}</select><select id="subcampo2-${fila}" data-fila="${fila}" data-draft-field="subcampo2" aria-label="Subcampo 2" ${admin&&catalogoComentariosDisponible?"":"disabled"}>${opcionesSubcampo2Html(subcampo1Actual,subcampo2Actual)}</select></div><textarea id="comentario-${fila}" data-fila="${fila}" data-draft-field="comentario" placeholder="Comentario administrador" ${admin?"":"readonly"}>${esc(comentarioActual)}</textarea><label class="close-case-check" title="Marcado: cerrar caso (SI). Desmarcado: mantener abierto (NO)."><input id="cierre-${fila}" data-fila="${fila}" data-draft-field="cierre" type="checkbox" ${admin?"":"disabled"} ${cierreActual==="SI"?"checked":""}><span>Cerrar caso</span></label><label class="share-pdv"><input id="visible-pdv-${fila}" data-fila="${fila}" data-draft-field="notificacion" type="checkbox" ${admin?"":"disabled"} ${notificacionActual?"checked":""}><span>Notificar al PDV</span></label></td>
+      <td class="edit"><div class="comment-taxonomy"><select id="subcampo1-${fila}" data-fila="${fila}" data-draft-field="subcampo1" aria-label="Subcampo 1" ${admin&&catalogoComentariosDisponible?"":"disabled"}>${opcionesSubcampo1Html(subcampo1Actual)}</select><select id="subcampo2-${fila}" data-fila="${fila}" data-draft-field="subcampo2" aria-label="Subcampo 2" ${admin&&catalogoComentariosDisponible?"":"disabled"}>${opcionesSubcampo2Html(subcampo1Actual,subcampo2Actual)}</select></div><textarea id="comentario-${fila}" data-fila="${fila}" data-draft-field="comentario" placeholder="Comentario administrador" ${admin?"":"readonly"}>${esc(comentarioActual)}</textarea><label class="close-case-check" title="Marcado: cerrar caso (SI). Desmarcado: mantener abierto (NO)."><input id="cierre-${fila}" data-fila="${fila}" data-draft-field="cierre" type="checkbox" ${admin?"":"disabled"} ${cierreActual==="SI"?"checked":""}><span>Cerrar caso</span></label>${encargado?`<label class="share-pdv"><input id="visible-pdv-${fila}" data-notificar45="${esc(String(x.guia).trim().toUpperCase())}" data-punto45="${esc(String(x.pdv||'').trim().toUpperCase())}" data-cerrada45="${cierreActual==='SI'||estado(x)==='FINALIZADO'||!x.pdv||x.pdvSinResolver?'1':'0'}" type="checkbox" onchange="activarNotificacion45(this,${fila})"><span>Notificar al PDV</span></label>`:`<label class="share-pdv"><input id="visible-pdv-${fila}" data-fila="${fila}" data-draft-field="notificacion" type="checkbox" ${admin?"":"disabled"} ${notificacionActual?"checked":""}><span>Notificar al PDV</span></label>`}</td>
       <td class="manager-note-cell">${notaEncargado}<div style="font-weight:700;overflow-wrap:anywhere;margin-top:5px" data-aviso43="${esc(String(x.guia).trim().toUpperCase())}" data-punto43="${esc(String(x.pdv).trim().toUpperCase())}"></div></td>
-      <td class="action-cell"><button id="guardar-${fila}" class="small" title="Guardar revisión" aria-label="Guardar revisión de la guía ${esc(x.guia)}" onclick="guardarRevision(${fila})" ${admin?"":"hidden disabled"}>Guardar</button>${admin?"":'<span class="manager-note-help">Solo lectura</span>'}</td>`;
+      <td class="action-cell"><button id="guardar-${fila}" class="small" title="Guardar revisión" aria-label="Guardar revisión de la guía ${esc(x.guia)}" onclick="guardarRevision(${fila})" ${admin?"":"hidden disabled"}>Guardar</button>${admin?"":'<span class="manager-note-help">Revisión bloqueada</span>'}</td>`;
     pintarAvisos43(tr);
     return tr;
   }
@@ -4063,11 +4095,45 @@ function coincideFiltroResumenIndividual(x,seleccion,contexto){if(!seleccion)ret
   function actualizarBarraSeleccion(){
     const cantidadSeleccionada=seleccionadas.size,visibles=[...seleccionadas].filter(fila=>filasVisiblesSeleccion.has(fila)).length,totalVisibles=filtradas.length;
     document.getElementById("bulkCount").textContent=cantidadSeleccionada+" guía"+(cantidadSeleccionada===1?" seleccionada":"s seleccionadas")+(cantidadSeleccionada!==visibles?" · "+visibles+" visibles":"");
-    const manage=document.getElementById("btnBulkManage");if(manage){manage.hidden=sesion?.rol!=="ADMINISTRADOR";manage.disabled=!cantidadSeleccionada;}const managerComment=document.getElementById("btnBulkManagerComment");if(managerComment){managerComment.hidden=sesion?.rol!=="ENCARGADO";managerComment.disabled=!cantidadSeleccionada||!comentarioGestionEncargadoDisponible;}const roleHelp=document.getElementById("bulkRoleHelp");if(roleHelp)roleHelp.textContent=sesion?.rol==="ENCARGADO"?"La acción masiva del encargado actualiza solo su comentario de gestión.":"La gestión masiva aplica comentario, cierre y notificación al PDV.";document.getElementById("btnPrintGestion").disabled=!cantidadSeleccionada;document.getElementById("btnPrintDetalleGestion").disabled=!cantidadSeleccionada;document.getElementById("btnTarjetaGuiaGestion").disabled=!cantidadSeleccionada;
+    const manage=document.getElementById("btnBulkManage");if(manage){manage.hidden=sesion?.rol!=="ADMINISTRADOR";manage.disabled=!cantidadSeleccionada;}const aviso44=document.getElementById("btnAvisoEnc44");aviso44.hidden=sesion?.rol!=="ENCARGADO";aviso44.disabled=!cantidadSeleccionada;const managerComment=document.getElementById("btnBulkManagerComment");if(managerComment){managerComment.hidden=sesion?.rol!=="ENCARGADO";managerComment.disabled=!cantidadSeleccionada||!comentarioGestionEncargadoDisponible;}const roleHelp=document.getElementById("bulkRoleHelp");if(roleHelp)roleHelp.textContent=sesion?.rol==="ENCARGADO"?"Elige «Notificar al PDV» para enviar un aviso o «Comentario de gestión masivo» para guardar una nota interna.":"La gestión masiva aplica comentario, cierre y notificación al PDV.";document.getElementById("btnPrintGestion").disabled=!cantidadSeleccionada;document.getElementById("btnPrintDetalleGestion").disabled=!cantidadSeleccionada;document.getElementById("btnTarjetaGuiaGestion").disabled=!cantidadSeleccionada;
     const check=document.getElementById("checkAllVisible");if(check){check.checked=Boolean(totalVisibles&&visibles===totalVisibles);check.indeterminate=Boolean(visibles&&visibles<totalVisibles);check.disabled=!totalVisibles;}
   }
   function abrirGestionMasiva(){const cantidad=seleccionActual().length;if(sesion?.rol!=="ADMINISTRADOR"){toast("La gestión masiva del comentario principal está reservada al administrador.",false);return;}if(!cantidad){toast("Seleccione al menos una guía.",false);return;}document.getElementById("bulkModalCount").textContent="La gestión se aplicará a "+cantidad+" guía"+(cantidad===1?" seleccionada.":"s seleccionadas.");document.getElementById("bulkComment").value="";document.getElementById("bulkCierre").checked=false;document.getElementById("bulkNotificacion").checked=false;document.getElementById("bulkSubcampo1").innerHTML=opcionesSubcampo1Html("");document.getElementById("bulkSubcampo1").disabled=!catalogoComentariosDisponible;actualizarOpcionesSubcampo2Masivo();document.getElementById("bulkModal").style.display="flex";setTimeout(()=>document.getElementById("bulkComment").focus(),50);}
   function cerrarGestionMasiva(){document.getElementById("bulkModal").style.display="none";}
+  let envioEnc44=null;
+  function abrirAvisoEnc44(fila){
+    if(sesion?.rol!=="ENCARGADO")return;
+    const items=guias.filter(x=>fila===undefined?seleccionadas.has(Number(x.fila)):Number(x.fila)===fila);
+    if(!items.length||items.length>500)return toast("Selecciona entre 1 y 500 guías.",false);
+    const grupos=new Map();
+    for(const x of items){
+      if(!x.pdv||x.pdvSinResolver||x.cerro==="SI"||estado(x)==="FINALIZADO")return toast("Revisa el PDV o el cierre de la guía "+x.guia,false);
+      grupos.set(x.pdv,(grupos.get(x.pdv)||0)+1);
+    }
+    envioEnc44={items,masivo:fila===undefined};
+    document.getElementById('resumenEnc44').textContent=items.length===1?'Guía '+items[0].guia+' · '+items[0].pdv:items.length+" guía(s) · "+[...grupos].map(([p,n])=>p+" ("+n+")").join(", ");
+    document.getElementById('textoEnc44').value='';
+    document.getElementById('errorEnc44').textContent='';
+    document.getElementById('avisoEnc44').showModal();
+  }
+  async function enviarAvisoEnc44(){
+    const boton=document.getElementById('enviarEnc44'),cancelar=document.getElementById('cancelarEnc44'),dlg=document.getElementById('avisoEnc44');
+    if(!envioEnc44||boton.disabled||sesion?.rol!=="ENCARGADO")return;
+    const {items,masivo}=envioEnc44;
+    boton.disabled=cancelar.disabled=true;dlg.oncancel=e=>e.preventDefault();
+    try{
+      const r=await window.notificarEncargado44(items,document.getElementById('textoEnc44').value.trim());
+      if(!masivo&&r.creadas===1){
+        const x=items[0];
+        mapaAvisos43.set(String(x.guia).trim().toUpperCase(),{estado:"PENDIENTE",pdv:String(x.pdv).trim().toUpperCase(),fecha:new Date().toISOString()});
+      }
+      dlg.close();envioEnc44=null;
+      if(masivo)limpiarSeleccion();
+      toast(r.creadas+" avisos enviados · "+r.pendientes+" ya pendientes.",true);
+      await refrescarAvisos43();
+    }catch(e){document.getElementById('errorEnc44').textContent=errorTexto(e)}
+    finally{boton.disabled=cancelar.disabled=false;dlg.oncancel=null}
+  }
   function abrirComentarioGestionEncargadoMasivo(){const cantidad=seleccionActual().length;if(sesion?.rol!=="ENCARGADO"){toast("Solo el encargado puede aplicar masivamente el comentario de gestión.",false);return;}if(!comentarioGestionEncargadoDisponible||!window.V16GestionComentariosEncargadoApi){toast("Activa el SQL supabase_gestion_v2_comentario_encargado.sql y vuelve a cargar.",false);return;}if(!cantidad){toast("Seleccione al menos una guía.",false);return;}document.getElementById("bulkManagerCommentCount").textContent="El comentario se guardará en "+cantidad+" guía"+(cantidad===1?" seleccionada.":"s seleccionadas.");const campo=document.getElementById("bulkManagerComment");campo.value="";campo.placeholder=idiomaComentario==="en"?"Enter the comment to save on all selected guides...":idiomaComentario==="zh-CN"?"输入要保存到所有所选指南的评论…":"Escribe el comentario que se guardará en todas las guías seleccionadas...";document.getElementById("bulkManagerCommentModal").style.display="flex";setTimeout(()=>campo.focus(),50);}
   function cerrarComentarioGestionEncargadoMasivo(){document.getElementById("bulkManagerCommentModal").style.display="none";}
   async function guardarComentarioGestionEncargadoMasivo(){

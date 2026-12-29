@@ -1,6 +1,18 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
+function drawGuideQR(canvas){
+ try{
+  const qr=new window.PdvQR(-1,0);qr.addData(canvas.dataset.guia);qr.make();
+  const n=qr.getModuleCount(),scale=6;
+  canvas.width=canvas.height=(n+8)*scale;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='black';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect((c+4)*scale,(r+4)*scale,scale,scale);
+ }catch{canvas.replaceWith(el('small','No se pudo generar el QR. Usa Copiar.'))}
+}
+const qrObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const e of entries)if(e.isIntersecting){qrObserver.unobserve(e.target);drawGuideQR(e.target)}
+},{rootMargin:'450px 0px'}):null;
 function el(tag,text,cls){
  const node=document.createElement(tag);
  if(text!=null)node.textContent=text;
@@ -69,18 +81,12 @@ window.iniciarBandeja43=({token,identifier,pdv,antesDeSalir})=>{
   box.append(el('p',[t.distrito,t.escaneo,t.fechaEscaneo].filter(Boolean).join(' · ')));
   if(t.comentario)box.append(el('p',t.comentario,'pdvText'));
   if(x.respuesta)box.append(el('p','Respuesta del PDV · '+x.respuesta,'pdvReply'));
-  const actions=el('div',null,'pdvActions'),canvas=el('canvas');canvas.hidden=true;
+  const actions=el('div',null,'pdvActions'),canvas=el('canvas');canvas.dataset.guia=x.guia;canvas.setAttribute('aria-label','QR de la guía '+x.guia);canvas.setAttribute('role','img');
   actions.append(button('Copiar',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(x.guia);b.textContent='Copiada'}catch{info.textContent='Mantén presionado el número para copiarlo.'}}));
-  actions.append(button('Ver QR',e=>{
-   if(canvas.hidden){
-    const qr=new window.PdvQR(-1,0);qr.addData(x.guia);qr.make();const n=qr.getModuleCount(),scale=6;
-    canvas.width=canvas.height=(n+8)*scale;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='black';
-    for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect((c+4)*scale,(r+4)*scale,scale,scale);
-   }
-   canvas.hidden=!canvas.hidden;e.currentTarget.textContent=canvas.hidden?'Ver QR':'Ocultar QR';
-  }));
   if(check)actions.append(button('Atender',()=>attend([x]),'primary'));
-  box.append(actions,canvas);return box;
+  box.append(canvas,actions);
+  if(qrObserver)qrObserver.observe(canvas);else drawGuideQR(canvas);
+  return box;
  }
  function section(data,key,title){
   const list=data.filter(x=>x.tarjeta[key]);
@@ -110,7 +116,7 @@ window.iniciarBandeja43=({token,identifier,pdv,antesDeSalir})=>{
   for(const b of $('pdvNav').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===view));
   if(view==='cierre')return;
   $('pdvTitle').textContent=next==='pendientes'?'Guías por atender':'Historial de atención';
-  rows.replaceChildren();info.textContent=prefix+'Consultando…';
+  qrObserver?.disconnect();rows.replaceChildren();info.textContent=prefix+'Consultando…';
   try{
    const unique=new Map();
    for(let offset=0;;offset+=200){

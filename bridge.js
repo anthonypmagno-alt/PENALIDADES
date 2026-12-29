@@ -850,6 +850,19 @@ async function estadosAvisos43(){
  return mapa;
 }
 window.estadosAvisos43=estadosAvisos43;
+window.notificarEncargado44=async function(filas,mensaje){
+ if(Ut?.perfil?.rol!=='ENCARGADO')throw Error('Acción reservada al encargado.');
+ const indices=new Map(La.map((x,i)=>[claveAviso43(x.guia),i]));
+ const items=filas.map(x=>{
+  const i=indices.get(claveAviso43(x.guia));
+  if(i===undefined||claveAviso43(La[i].pdv)!==claveAviso43(x.pdv))throw Error('Guía reasignada. Actualiza el detalle.');
+  const inicio=Math.floor(i/1000)*1000;
+  return {guia:x.guia,pdv:x.pdv,desde:inicio?La[inicio-1].guia:''};
+ });
+ const {data,error}=await po.rpc('pdv_encargado_notificar_44',{p_items:items,p_mensaje:mensaje});
+ if(error)throw Error(error.message);
+ return data;
+};
 function construirAvisos43(registros,revision){
  const tarjetas=Object.create(null);
  if(revision.visible&&revision.cierre!=='SI'){

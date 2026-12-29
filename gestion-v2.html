@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261228-V18-39-JUNIN"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261228-V18-40-REGION-JUNIN"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261228-junin39"></script>
+<script src="./bridge.js?v=20261228-region40"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261228-V18-39-JUNIN</title><meta name="app-build" content="20261228-V18-39-JUNIN">
+  <title>Gestión de guías V2 · 20261228-V18-40-REGION-JUNIN</title><meta name="app-build" content="20261228-V18-40-REGION-JUNIN">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -865,7 +865,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.39 <span class="build-stamp" id="buildStamp">Edición 20261228-V18-39-JUNIN</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.40 <span class="build-stamp" id="buildStamp">Edición 20261228-V18-40-REGION-JUNIN</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -1583,7 +1583,18 @@ async function elegirRegionesGuardado(tipo,filas){
  const datos=await rpcFuentesGuardar('previsualizarRegionesFuente',token,{tipo,filas});
  const counts=new Map();datos.forEach(x=>counts.set(x.region,(counts.get(x.region)||0)+1));
  const cont=document.getElementById('sourceRegionOptions');cont.replaceChildren();
- [...counts].sort().forEach(([region,count])=>{const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=region;check.checked=true;label.style.cssText='display:inline-flex;gap:8px;margin:8px 16px';label.append(check,document.createTextNode(region+' · '+count+' filas'));cont.append(label);});
+ const salidasJunin=new Map();
+ if(tipo==='TRACK BREAK'&&typeof window.esRutaJuninCallaoV2==='function'){
+   const cab=filas[0].map(normalizarExcel);
+   const [guia,punto,operacion,parada]=['NUMERO DE GUIA','ULTIMO PUNTO DE OPERACION','TIPO DE OPERACION MAS RECIENTE','NOMBRE DE LA SIGUIENTE PARADA'].map(k=>cab.indexOf(k));
+   for(const {indice,region} of datos){
+     const r=filas[indice];
+     if(!r?.[guia]||!window.esRutaJuninCallaoV2(r[punto],r[operacion],r[parada]))continue;
+     if(!salidasJunin.has(region))salidasJunin.set(region,new Set());
+     salidasJunin.get(region).add(normalizarExcel(r[guia]));
+   }
+ }
+ [...counts].sort().forEach(([region,count])=>{const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=region;check.checked=true;label.style.cssText='display:inline-flex;gap:8px;margin:8px 16px';label.append(check,document.createTextNode(region+' · '+count+' filas'+(salidasJunin.has(region)?' · JUNIN.CEDIS → Callao.SC: '+salidasJunin.get(region).size+' guías':'')));cont.append(label);});
  document.getElementById('sourceRegionTitle').textContent='Guardar '+tipo+' — seleccione regiones';document.getElementById('sourceRegionPanel').classList.remove('hidden');mostrarProgresoFuentes(true,'Pendiente: vuelve a Gestión V2 → Carga de información y selecciona las regiones de '+tipo+'.');toast('Selecciona las regiones para continuar con '+tipo+'.',true);
  const regiones=await new Promise((resolve,reject)=>{seleccionRegionesGuardado={resolve,reject};});
  return {regiones,filas:[filas[0],...datos.filter(x=>regiones.includes(x.region)).map(x=>filas[x.indice])]};
@@ -3119,7 +3130,7 @@ function coincideFiltroResumenIndividual(x,seleccion,contexto){if(!seleccion)ret
     const contextoSeleccion=prepararSeleccionResumenV1835();
     const mostrarEnCola=contextoSeleccion.activas.some(s=>esColaInformativaV1827(s.categoria));
     const mostrarBrechaMenor48=contextoSeleccion.activas.some(s=>["brechaMenor48EnPDV","brechaMenor48NoLlegado","brechaMenor48Salida"].includes(s.categoria))||tipos.some(t=>t.includes("<48")||t.includes("INFORMATIVO"));
-    filtradasParaResumenComentario=guias.filter(x=>{if(!coincideFiltroResumen(x,contextoSeleccion))return false;const casosV2=Array.isArray(x.casosResumen)?x.casosResumen:[];if(casosV2.length&&casosV2.every(c=>["brechaMenor48EnPDV","brechaMenor48NoLlegado","brechaMenor48Salida"].includes(c.categoria))&&!mostrarBrechaMenor48)return false;if(casosV2.length&&casosV2.every(c=>esColaInformativaV1827(c.categoria))&&!mostrarEnCola)return false;const textoTipo=String(x.tipo||"").toUpperCase(),estadoComentario=String(x.comentarioGestionEncargado||"").trim()?"CON COMENTARIO":"SIN COMENTARIO";return coincideListaGuias(x,'gestion')&&(minDiasDescarga===null||(descargaPdvLecturaEstado==='ok'&&(diasDesdeDescargaPdv(x,ahoraDescarga)??-1)>minDiasDescarga))&&cumpleMinDiasColaResumen(x,minDiasCola,ahoraColaMs)&&(!areasEntregaResumen.size||areasEntregaResumen.has(normalizarLocal(x.areaAsignadaEntrega)||"SIN DATO"))&&cumpleEntrada(x)&&cumpleFecha(x)&&(!razonesGestion.size||razonesGestion.has(String(x.ultimaRazonProblema||'').trim()||'SIN DATO'))&&cumpleHoraProblema(x)&&(!estadosExportacionResumen.size||estadosExportacionResumen.has(valorEstadoExportacion(x)))&&(!provinciasDestino.size||provinciasDestino.has(valorDestinoExportacion(x,"dpto")))&&(!ciudadesDestino.size||ciudadesDestino.has(valorDestinoExportacion(x,"prov")))&&(!coloniasDestino.size||coloniasDestino.has(valorDestinoExportacion(x,"dsto")))&&(!escaneosExportacion.length||escaneosExportacion.includes(String(x.tipoEscaneoExportacion||"")))&&(!actualizaciones.length||actualizaciones.includes(estadoActualizacionGuia(x)))&&(!escaneosRecientes.length||escaneosRecientes.includes(String(x.tipoEscaneoReciente||"")))&&(!regionesGestion.length||regionesGestion.includes(String(x.region||"")))&&(!q||String(x.guia).toLowerCase().includes(q))&&(!areas.length||areas.includes(String(x.area||"")))&&(!encargados.length||encargados.includes(String(x.encargado||"")))&&(!pdvs.length||pdvs.includes(String(x.pdv||"")))&&(!estados.length||estados.includes(String(x.estado||"").toUpperCase()))&&(!comentarios.length||comentarios.includes(estadoComentario))&&(!tipos.length||tipos.some(t=>textoTipo.includes(t.toUpperCase())));});
+    filtradasParaResumenComentario=guias.filter(x=>{if(!coincideFiltroResumen(x,contextoSeleccion))return false;const casosV2=Array.isArray(x.casosResumen)?x.casosResumen:[];if(casosV2.length&&casosV2.every(c=>["brechaMenor48EnPDV","brechaMenor48NoLlegado","brechaMenor48Salida"].includes(c.categoria))&&!mostrarBrechaMenor48)return false;if(casosV2.length&&casosV2.every(c=>esColaInformativaV1827(c.categoria))&&!mostrarEnCola)return false;const textoTipo=String(x.tipo||"").toUpperCase(),estadoComentario=String(x.comentarioGestionEncargado||"").trim()?"CON COMENTARIO":"SIN COMENTARIO";return coincideListaGuias(x,'gestion')&&(minDiasDescarga===null||(descargaPdvLecturaEstado==='ok'&&(diasDesdeDescargaPdv(x,ahoraDescarga)??-1)>minDiasDescarga))&&cumpleMinDiasColaResumen(x,minDiasCola,ahoraColaMs)&&(!areasEntregaResumen.size||areasEntregaResumen.has(normalizarLocal(x.areaAsignadaEntrega)||"SIN DATO"))&&cumpleEntrada(x)&&cumpleFecha(x)&&(!razonesGestion.size||razonesGestion.has(String(x.ultimaRazonProblema||'').trim()||'SIN DATO'))&&cumpleHoraProblema(x)&&(!estadosExportacionResumen.size||estadosExportacionResumen.has(valorEstadoExportacion(x)))&&(!provinciasDestino.size||provinciasDestino.has(valorDestinoExportacion(x,"dpto")))&&(!ciudadesDestino.size||ciudadesDestino.has(valorDestinoExportacion(x,"prov")))&&(!coloniasDestino.size||coloniasDestino.has(valorDestinoExportacion(x,"dsto")))&&(!escaneosExportacion.length||escaneosExportacion.includes(String(x.tipoEscaneoExportacion||"")))&&(!actualizaciones.length||actualizaciones.includes(estadoActualizacionGuia(x)))&&(!escaneosRecientes.length||escaneosRecientes.includes(String(x.tipoEscaneoReciente||"")))&&(!regionesGestion.length||regionesGestion.includes(String(x.region||""))||casosV2.some(c=>c.pdv==="JUNIN.CEDIS"&&c.categoria.endsWith("Salida")&&regionesGestion.includes(c.region)))&&(!q||String(x.guia).toLowerCase().includes(q))&&(!areas.length||areas.includes(String(x.area||"")))&&(!encargados.length||encargados.includes(String(x.encargado||"")))&&(!pdvs.length||pdvs.includes(String(x.pdv||"")))&&(!estados.length||estados.includes(String(x.estado||"").toUpperCase()))&&(!comentarios.length||comentarios.includes(estadoComentario))&&(!tipos.length||tipos.some(t=>textoTipo.includes(t.toUpperCase())));});
     filtradas=filtroComentarioJerarquiaActivo?filtradasParaResumenComentario.filter(coincideFiltroComentarioJerarquia):[...filtradasParaResumenComentario];
     resumenComentarioAgrupadoCache=null;
     filasVisiblesSeleccion=new Set(filtradas.map(x=>Number(x.fila)));

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Gestión de exoneraciones de penalidades por periodo y PDV">
-  <title>Penalidades V3.4.1 · Revisión de Guías V16</title>
+  <title>Penalidades V3.4.2 · Revisión de Guías V16</title>
   <script src="./config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -276,7 +276,7 @@
     <header class="topbar">
       <div class="brand">
         <div class="mark">EX</div>
-        <div><div class="eyebrow">Portal V16 · Penalidades V3.4.1 · Gestión masiva por PDV</div><h1>Penalidades y exoneraciones</h1></div>
+        <div><div class="eyebrow">Portal V16 · Penalidades V3.4.2 · Gestión masiva por PDV</div><h1>Penalidades y exoneraciones</h1></div>
       </div>
       <div class="top-actions"><span id="moduleIdentity" class="note"></span><button type="button" class="btn" id="importStateBtn" disabled>Importar respaldo JSON</button><input id="stateBackupInput" type="file" accept=".json,application/json" hidden><button type="button" class="btn" id="exportStateBtn" disabled>Descargar respaldo</button><a class="btn" href="./gestion-v2.html">← Gestión de Guías V2</a></div>
     </header>
@@ -427,6 +427,12 @@
  <form id="penApplyForm" class="pen-cat-form"><label class="pen-cat-wide">Motivo<select id="penApplyReason" required></select></label><label>Porcentaje predeterminado<input id="penApplyDefault" readonly></label><label>Porcentaje a aplicar (%)<input id="penApplyPct" type="number" min="0" max="100" step="0.01" required></label><button type="button" class="btn" id="penApplyReset">Restablecer porcentaje</button><label class="pen-cat-wide">Observaciones adicionales<textarea id="penApplyNote" maxlength="1000" rows="3"></textarea></label><div class="pen-cat-preview pen-cat-wide"><div>Base aplicada<strong id="penApplyBase">—</strong></div><div>Exonerado<strong id="penApplyExempt">—</strong></div><div>Penalidad restante<strong id="penApplyBalance">—</strong></div></div><p class="pen-cat-note pen-cat-wide">Se guardará directamente en Supabase. Se conserva la retención actual de cada guía. Las decisiones anteriores se sustituyen únicamente en la selección confirmada.</p><button class="btn primary pen-cat-wide" type="submit" id="penApplySave">Confirmar y guardar</button></form><div id="penApplyStatus" class="pen-cat-status" role="status"></div></dialog>
  <style>
 #mas34{width:min(1480px,96vw);max-width:96vw;max-height:94vh;padding:0;border:0;border-radius:14px;background:#f4f7fb;color:#18334d;font:13px system-ui;box-shadow:0 18px 80px #00172a44}
+#mas34 #q34{font:13px/1.45 system-ui;flex:1 1 255px;min-width:200px;max-width:420px;min-height:51px;max-height:165px;resize:vertical;border:1px solid #a1b5c9;border-radius:7px;background:white;color:#173755;padding:6px 9px}
+#mas34 #q34:focus{outline:2px solid #08786d;outline-offset:1px}
+#mas34 #result34{margin:0 16px 8px;padding:8px 12px;border-left:3px solid #08786d;background:#e3f6f1;line-height:1.6}
+#mas34 #result34 summary{cursor:pointer;color:#814409;font-weight:600}
+#mas34 #result34 pre{max-height:110px;overflow:auto;background:white;padding:6px;margin:4px 0;user-select:text}
+#mas34 #result34[hidden],#mas34 #resetQ34[hidden]{display:none}
 #mas34::backdrop{background:#11294299}
 #mas34 header,#mas34 footer,#mas34 .line{position:static;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px}
 #mas34 header{background:#173755;color:white;justify-content:space-between}
@@ -456,7 +462,8 @@
 <div id="scope34"></div>
 <div id="work34" hidden>
 <div class="line" id="filter34"></div>
-<div class="line" style="padding-top:0"><input id="q34" style="width:200px" placeholder="Buscar guía" aria-label="Buscar guía"><button class="btn" id="clear34">Limpiar filtros</button><span id="count34"></span><button class="btn" id="prev34">Anterior</button><button class="btn" id="next34">Siguiente</button><small>Usa Ctrl para elegir varios valores. Al cambiar filtros se limpia la selección de guías.</small></div>
+<div class="line" style="padding-top:0"><textarea id="q34" rows="2" wrap="off" spellcheck="false" aria-label="Buscar guía o pegar lista de guías" placeholder="Buscar guía o pegar lista de Excel" title="Pega varias guías separadas por líneas, espacios, tabulaciones, comas o punto y coma"></textarea><button type="button" class="btn" id="resetQ34" hidden>Quitar lista</button><button class="btn" id="clear34">Limpiar filtros</button><span id="count34"></span><button class="btn" id="prev34">Anterior</button><button class="btn" id="next34">Siguiente</button><small>Usa Ctrl para elegir varios valores. Al cambiar filtros se limpia la selección de guías.</small></div>
+<div id="result34" hidden aria-live="polite"></div>
 <div class="box"><table><thead><tr><th><input type="checkbox" id="all34" aria-label="Seleccionar todas las filtradas" title="Seleccionar todas las páginas filtradas"></th><th>PDV</th><th>Guía</th><th>Penalidad</th><th>Brecha / SLA</th><th>Tipo de operación más reciente</th><th>Firma</th><th>Motivo actual</th><th class="num">Actual</th><th class="num">Base S/</th></tr></thead><tbody id="rows34"></tbody></table></div>
 <div class="line"><label style="flex:3">Motivo del catálogo<select id="reason34"></select></label><label>Exoneración (%)<input type="number" min="0" max="100" step="0.01" id="pct34"></label><label style="flex:3">Observación opcional<input id="note34" maxlength="1000" placeholder="Se guardará en cada penalidad elegida"></label></div>
 <div class="box sums"><table><thead><tr><th>PDV</th><th>Marcadas</th><th>Base S/</th><th>Exonerado actual S/</th><th>Exonerado nuevo S/</th><th>Saldo nuevo S/</th></tr></thead><tbody id="sum34"></tbody></table></div>
@@ -1477,9 +1484,36 @@
           return '<label>'+label+'<select multiple id="mf'+i+'" size="3">'+values.map(v=>'<option value="'+h(v)+'">'+h(v)+'</option>').join('')+'</select></label>';
         }).join('');
       }
+      const guideKey34=value=>txt(value).replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/^['"]+|['"]+$/g,'').toUpperCase();
+      let loadedGuides=new Set(),savedGuides=new Set();
       function filter(){
-        const sels=columns.map((_,i)=>new Set([...$('mf'+i).selectedOptions].map(o=>o.value))),q=norm(el('q').value);
-        filtered=rows.filter(e=>(!q||norm(e.x.tracking).includes(q))&&sels.every((s,i)=>!s.size||s.has(e.fields[i])));
+        const sels=columns.map((_,i)=>new Set([...$('mf'+i).selectedOptions].map(o=>o.value)));
+        const raw=el('q').value,parts=raw.split(/[\s,;]+/u).map(guideKey34).filter(Boolean);
+        const keys=new Set(parts),list=parts.length>1,term=parts[0]||'';
+        const found=new Set(),visible=new Set();
+        filtered=rows.filter(e=>{
+          const key=e.guideKey;
+          if(list?!keys.has(key):term&&!key.includes(term))return false;
+          if(list)found.add(key);
+          if(!sels.every((s,i)=>!s.size||s.has(e.fields[i])))return false;
+          if(list)visible.add(key);
+          return true;
+        });
+        el('resetQ').hidden=!raw;
+        const panel=el('result');panel.hidden=!list;panel.innerHTML='';
+        if(list){
+          const missing=[],excluded=[],saved=[];
+          for(const key of keys){
+            if(visible.has(key))continue;
+            if(!loadedGuides.has(key))missing.push(key);
+            else if(!found.has(key)&&savedGuides.has(key))saved.push(key);
+            else excluded.push(key);
+          }
+          const group=(label,values)=>values.length?'<details><summary>'+label+' ('+fmtCount(values.length)+')</summary><pre>'+h(values.join('\n'))+'</pre></details>':'';
+          panel.innerHTML='<strong>'+fmtCount(visible.size)+' de '+fmtCount(keys.size)+' guías únicas visibles</strong> · '+fmtCount(filtered.length)+' penalidades · Coincidencia exacta'+
+            (parts.length>keys.size?' · Repeticiones ignoradas: '+fmtCount(parts.length-keys.size):'')+
+            group('Sin coincidencia en los PDV cargados',missing)+group('Ocultas por otros filtros',excluded)+group('Ya gestionadas en esta sesión',saved);
+        }
         marked.clear();page=0;lastType='';draw();preview();
       }
       function draw(){
@@ -1558,6 +1592,7 @@
             r.items=items;
           }
           if(!writable())throw Error('Cambió la sesión o hay cambios pendientes.');
+          loadedGuides=new Set(rows.map(e=>e.guideKey=guideKey34(e.x.tracking)));savedGuides.clear();
           rows=rows.filter(e=>!onlyNonExempt||!exemptionPercent(e.x));
           for(const e of rows)e.fields=columns.map(([,get])=>get(e)||'Sin dato');
           buildFilters();el('work').hidden=false;lock(false);filter();
@@ -1591,7 +1626,7 @@
             }
           }
           const detail=[...counts].map(([k,v])=>k+' ('+v+')').join(', ');
-          const saved=new Set(marked);rows=rows.filter(e=>!saved.has(e));buildFilters();el('q').value='';filter();
+          const saved=new Set(marked);for(const e of saved)savedGuides.add(e.guideKey);rows=rows.filter(e=>!saved.has(e));buildFilters();if(el('result').hidden)el('q').value='';filter();
           notice='';show(done+' penalidades confirmadas en '+groups.size+' PDV · '+detail+'. Las guardadas se retiraron de esta vista.');
         }catch(err){
           blocked=true;el('work').hidden=true;
@@ -1603,8 +1638,8 @@
       }
       el('open').onclick=open;el('close').onclick=()=>{if(!busy)modal.close()};
       modal.oncancel=e=>{if(busy)e.preventDefault()};
-      modal.onclose=()=>{marked.clear();rows=[];active=[];filtered=[];selectedIds.clear();renderSummary();if(currentRecord()?.items)renderDetail();};
-      el('filter').onchange=filter;el('q').oninput=filter;el('clear').onclick=()=>{el('q').value='';buildFilters();filter()};
+      modal.onclose=()=>{loadedGuides.clear();savedGuides.clear();el('q').value='';el('result').innerHTML='';marked.clear();rows=[];active=[];filtered=[];selectedIds.clear();renderSummary();if(currentRecord()?.items)renderDetail();};
+      el('filter').onchange=filter;el('q').oninput=filter;el('resetQ').onclick=()=>{el('q').value='';filter()};el('clear').onclick=()=>{el('q').value='';buildFilters();filter()};
       el('prev').onclick=()=>{page--;draw()};el('next').onclick=()=>{page++;draw()};
       el('all').onchange=()=>{marked=new Set(el('all').checked?filtered:[]);draw();preview()};
       el('rows').onchange=ev=>{const c=ev.target;if(c.dataset.pos===undefined)return;const e=filtered[+c.dataset.pos];if(c.checked)marked.add(e);else marked.delete(e);c.closest('tr').classList.toggle('chosen',c.checked);preview()};

@@ -23,6 +23,17 @@ async function test(fail){
  op.selectedOptions.push({value:'Entrega'});$('filter34').onchange();assert.match($('count34').textContent,/^3 penalidades/);assert.equal($('sum34').innerHTML,'');
  op.selectedOptions=[{value:'Sin dato'}];$('filter34').onchange();assert.match($('count34').textContent,/^500 penalidades/);
  op.selectedOptions=[];$('filter34').onchange();
+
+ const q=$('q34'),report=$('result34');
+ q.value='test1\r\nTEST0\tTEST0,TEST499; TEST999';q.oninput();
+ assert.match(report.innerHTML,/3 de 4 guías únicas visibles/);assert.match(report.innerHTML,/Repeticiones ignoradas: 1/);assert.match(report.innerHTML,/TEST999/);
+ assert.match($('count34').textContent,/^4 penalidades/);assert.doesNotMatch($('rows34').innerHTML,/TEST10/);
+ $('all34').checked=true;$('all34').onchange();assert.match($('sum34').innerHTML,/40\.00/);
+ op.selectedOptions=[{value:'Entrega'}];$('filter34').onchange();
+ assert.match(report.innerHTML,/1 de 4 guías únicas visibles/);assert.match(report.innerHTML,/Ocultas por otros filtros \(2\)/);assert.equal($('sum34').innerHTML,'');
+ $('resetQ34').onclick();assert.equal(q.value,'');assert(report.hidden);assert.match($('count34').textContent,/^1 penalidad/);
+ op.selectedOptions=[];q.value=Array.from({length:502},(_,i)=>'TEST'+i).join('\n');q.oninput();assert.match(report.innerHTML,/502 de 502/);assert.match($('count34').textContent,/^503 penalidades/);
+ q.value='AAA\nBBB';q.oninput();assert($('all34').disabled);assert($('save34').disabled);
  $('q34').value='TEST500';$('q34').oninput();assert.match($('count34').textContent,/^1 penalidad/);
  $('clear34').onclick();$('all34').checked=true;$('all34').onchange();$('reason34').value='1';$('reason34').onchange();
  assert.match($('sum34').innerHTML,/3772.50/);assert.equal(calls.length,0);assert.equal($('save34').disabled,false);

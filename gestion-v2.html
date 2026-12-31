@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="es" data-app-build="20261229-V18-45-CASILLA"><head><script>window.V16_GESTION_V2=true;</script>
+<html lang="es" data-app-build="20261231-V18-46-JUNIN"><head><script>window.V16_GESTION_V2=true;</script>
 <script src="./config.js"></script>
-<script src="./bridge.js?v=20261229-notifica44"></script>
+<script src="./junin-cedis.js?v=20261231-junin46"></script>
+<script src="./bridge.js?v=20261231-junin46"></script>
   <base target="_top">
 <style>/* v9 */ #v16VerificarPublicacionBtn[hidden],#v16ReintentarPublicacionBtn[hidden],#v16DescartarPublicacionBtn[hidden]{display:none!important}</style>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Gestión de guías V2 · 20261229-V18-45-CASILLA</title><meta name="app-build" content="20261229-V18-45-CASILLA">
+  <title>Gestión de guías V2 · 20261231-V18-46-JUNIN</title><meta name="app-build" content="20261231-V18-46-JUNIN">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   
   <style>
@@ -868,7 +869,7 @@
 
   <div id="app" class="hidden">
     <header><div class="header-inner">
-      <div><div class="title">📋 Revisión de Guías · V18.45 <span class="build-stamp" id="buildStamp">Edición 20261229-V18-45-CASILLA</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
+      <div><div class="title">📋 Revisión de Guías · V18.46 <span class="build-stamp" id="buildStamp">Edición 20261231-V18-46-JUNIN</span></div><div class="subtitle">Seguimiento de Brecha, Cola Larga y respuestas de los PDV</div></div>
       <div class="actions"><label class="page-language-control page-language-control--header" for="pageLanguageHeader"><span>Idioma</span><select id="pageLanguageHeader" data-page-language onchange="cambiarIdiomaComentario(this.value)" aria-label="Idioma de la página"><option value="es">Español</option><option value="zh-CN">简体中文</option><option value="en">English</option></select></label><span id="userBadge" class="badge"></span><button id="v16UsersButton" type="button" class="secondary" hidden="">👤 Usuarios</button><button data-module-key="gestion_v2" id="btnDescargarExcelCompleto" class="success" onclick="descargarExcelCompleto()">📥 Excel filtrado · 3 hojas</button><button class="secondary" onclick="cargarDatos(null,true)">🔄 Actualizar</button><button class="danger" onclick="salir()">Salir</button></div>
     </div></header>
 
@@ -878,7 +879,7 @@
       <section id="sourceUploadPanel" class="panel hidden">
         <div class="panel-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Carga de información operativa <span class="readonly-note">SOLO ADMINISTRADOR</span><button type="button" id="sourceUploadToggle" class="secondary" style="margin-left:auto" aria-expanded="true" aria-controls="sourceUploadContent" onclick="toggleCargaOperativa()">Ocultar carga</button></div>
         <div id="sourceUploadContent" class="panel-body"><details><summary>Migración inicial desde Google (opcional)</summary><p>Solo en una réplica vacía. Seleccione el JSON privado generado por ExportarReplica.gs. No suba ese JSON a GitHub.</p><input type="file" accept=".json" onchange="importarReplica(this.files[0])"><span id="migrationStatus" role="status"></span></details>
-          <div class="source-actions" style="margin:12px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="guardarFuentesBtn" class="success" onclick="guardarInformacionCargada()">💾 Guardar información cargada</button><button type="button" id="v16VersionPublicadaBtn" class="secondary" onclick="comprobarVersionPublicadaV9()">Comprobar versión publicada</button><button type="button" id="v16VerificarPublicacionBtn" class="secondary" hidden onclick="verificarPublicacionV9()">Verificar publicación pendiente</button><button type="button" id="v16ReintentarPublicacionBtn" class="secondary" hidden onclick="reintentarPublicacionV9()">↻ Reintentar SOLO publicación</button><button type="button" id="v16DescartarPublicacionBtn" hidden onclick="descartarPublicacionPendienteV19()" style="background:#b91c1c;color:#fff;border:1px solid #991b1b">🗑 Eliminar carga pendiente</button><span id="guardadoFuentesEstado" role="status" style="margin-left:12px"></span></div><p class="source-note">Seleccione los Excel y pulse Guardar información cargada. Las fuentes sin un archivo seleccionado se conservan. Cada fuente reemplaza su versión anterior; para Exportación puedes elegir varios Excel y se guardarán unidos por guía. Para Track Break se guardan únicamente las regiones elegidas del nuevo archivo. COLA LARGA se calcula desde Exportación de guías. Espere la confirmación antes de cerrar.</p><div class="source-upload-grid"><div class="source-card"><div class="source-card-head"><div class="source-card-title">PDV_LISTA — cargar primero</div><span id="sourcePdvStatus" class="source-status">Sin verificar</span></div><input id="sourcePdvFile" class="source-file" type="file" accept=".xlsx,.xls"><div id="sourcePdvMeta" class="source-meta"></div><button onclick="cargarFuenteOperativaPortal('PDV LISTA')">Cargar PDV_LISTA — cargar primero</button></div><div class="source-card"><div class="source-card-head"><div class="source-card-title">Exportación de guías</div><span id="sourceEnvioStatus" class="source-status">Sin verificar</span></div><input id="sourceEnvioFile" class="source-file" type="file" accept=".xlsx,.xls" multiple onchange="mostrarSeleccionExportacionMultiple(this)"><small class="source-note">Puedes seleccionar varios Excel en una sola carga (Ctrl + clic). Se unen por Número de Guía y se conserva el registro con el escaneo más reciente. El conjunto reemplaza la exportación vigente al guardarse. Se omiten cinco columnas administrativas no utilizadas en los cálculos; el archivo original permanece intacto.</small><div id="sourceEnvioSeleccionados" class="source-meta" role="status" aria-live="polite"></div><div id="sourceEnvioMeta" class="source-meta"></div><button onclick="cargarFuenteOperativaPortal('EXPORTACION GUIAS')">Cargar Exportación de guías</button></div><div class="source-card" id="sourceEnvioComplementoCard">
+          <div class="source-actions" style="margin:12px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="guardarFuentesBtn" class="success" onclick="guardarInformacionCargada()">💾 Guardar información cargada</button><button type="button" id="vincularJunin46" class="secondary" onclick="publicarJunin46()" title="Revisar la ficha de JUNIN.CEDIS en PDV LISTA y su asignación al área Junín">Vincular JUNIN.CEDIS</button><button type="button" id="v16VersionPublicadaBtn" class="secondary" onclick="comprobarVersionPublicadaV9()">Comprobar versión publicada</button><button type="button" id="v16VerificarPublicacionBtn" class="secondary" hidden onclick="verificarPublicacionV9()">Verificar publicación pendiente</button><button type="button" id="v16ReintentarPublicacionBtn" class="secondary" hidden onclick="reintentarPublicacionV9()">↻ Reintentar SOLO publicación</button><button type="button" id="v16DescartarPublicacionBtn" hidden onclick="descartarPublicacionPendienteV19()" style="background:#b91c1c;color:#fff;border:1px solid #991b1b">🗑 Eliminar carga pendiente</button><span id="guardadoFuentesEstado" role="status" style="margin-left:12px"></span></div><p class="source-note">Seleccione los Excel y pulse Guardar información cargada. Las fuentes sin un archivo seleccionado se conservan. Cada fuente reemplaza su versión anterior; para Exportación puedes elegir varios Excel y se guardarán unidos por guía. Para Track Break se guardan únicamente las regiones elegidas del nuevo archivo. COLA LARGA se calcula desde Exportación de guías. Espere la confirmación antes de cerrar.</p><div class="source-upload-grid"><div class="source-card"><div class="source-card-head"><div class="source-card-title">PDV_LISTA — cargar primero</div><span id="sourcePdvStatus" class="source-status">Sin verificar</span></div><input id="sourcePdvFile" class="source-file" type="file" accept=".xlsx,.xls"><div id="sourcePdvMeta" class="source-meta"></div><button onclick="cargarFuenteOperativaPortal('PDV LISTA')">Cargar PDV_LISTA — cargar primero</button></div><div class="source-card"><div class="source-card-head"><div class="source-card-title">Exportación de guías</div><span id="sourceEnvioStatus" class="source-status">Sin verificar</span></div><input id="sourceEnvioFile" class="source-file" type="file" accept=".xlsx,.xls" multiple onchange="mostrarSeleccionExportacionMultiple(this)"><small class="source-note">Puedes seleccionar varios Excel en una sola carga (Ctrl + clic). Se unen por Número de Guía y se conserva el registro con el escaneo más reciente. El conjunto reemplaza la exportación vigente al guardarse. Se omiten cinco columnas administrativas no utilizadas en los cálculos; el archivo original permanece intacto.</small><div id="sourceEnvioSeleccionados" class="source-meta" role="status" aria-live="polite"></div><div id="sourceEnvioMeta" class="source-meta"></div><button onclick="cargarFuenteOperativaPortal('EXPORTACION GUIAS')">Cargar Exportación de guías</button></div><div class="source-card" id="sourceEnvioComplementoCard">
  <div class="source-card-head"><div class="source-card-title">➕ Complementar Exportación de guías</div><span class="source-status" id="sourceEnvioComplementoStatus">Sin seleccionar</span></div>
  <input id="sourceEnvioComplementoFile" class="source-file" type="file" accept=".xlsx,.xls" multiple onchange="actualizarSeleccionEnvioComplemento()" aria-label="Seleccionar varios Excel para complementar la Exportación sin reemplazarla">
  <div id="sourceEnvioComplementoMeta" class="source-meta" role="status" aria-live="polite"></div>
@@ -915,6 +916,7 @@
 
       <section class="panel">
         <div class="panel-title">Resumen de casos por PDV</div>
+        <div id="avisoCedis46" hidden role="status" style="margin:6px 0;padding:9px 12px;border-left:3px solid #3471a6;background:#eef6fd;color:#214363;font-size:13px"></div>
         <div class="summary-toolbar">
           <span class="summary-toolbar-title">FILTRAR RESUMEN:</span>
           <div class="multi-filter" id="sPdvSeleccionados"><button type="button" id="sPdvSeleccionadosButton" class="multi-trigger" onclick="toggleMulti('sPdvSeleccionados',event)" title="Seleccione uno o varios PDV: el resumen, el detalle y el Excel mostrarán solo esos PDV"><span id="sPdvSeleccionadosLabel">Todos los PDV</span><span>▾</span></button><div id="sPdvSeleccionadosMenu" class="multi-menu" data-placeholder="Todos los PDV" onclick="event.stopPropagation()"></div></div><div class="multi-filter" id="sRegion"><button type="button" id="sRegionButton" class="multi-trigger" onclick="toggleMulti('sRegion',event)" aria-label="Filtrar por región"><span id="sRegionLabel">Todas las regiones</span><span>▾</span></button><div id="sRegionMenu" class="multi-menu" onclick="event.stopPropagation()"></div></div><div class="multi-filter" id="sArea"><button type="button" id="sAreaButton" class="multi-trigger" onclick="toggleMulti('sArea',event)"><span id="sAreaLabel">Todas las áreas</span><span>▾</span></button><div id="sAreaMenu" class="multi-menu" onclick="event.stopPropagation()"></div></div>
@@ -1615,6 +1617,8 @@ async function elegirRegionesGuardado(tipo,filas){
 // Publicación V9: recuperación de un commit fallido sin enviar nuevamente los Excel.
 function actualizarBotonesPublicacionV9(){
  const pendiente=!!window.V16PublicacionV9?.hayPendiente?.();
+ const cedis=document.getElementById('vincularJunin46');
+ if(cedis)cedis.disabled=pendiente||guardadoFuentesEnCurso;
  for(const id of ['v16VerificarPublicacionBtn','v16ReintentarPublicacionBtn','v16DescartarPublicacionBtn']){
    const b=document.getElementById(id);if(b)b.hidden=!pendiente;
  }
@@ -1680,6 +1684,24 @@ async function descartarPublicacionPendienteV19(){
    if(b)b.disabled=false;if(g)g.disabled=false;
    actualizarBotonesPublicacionV9();
  }
+}
+async function publicarJunin46(){
+ if(sesion?.rol!=='ADMINISTRADOR'||guardadoFuentesEnCurso)return;
+ if(window.V16PublicacionV9?.hayPendiente?.())return toast('Verifica primero la publicación pendiente.',false);
+ if([...document.querySelectorAll('#sourceUploadPanel input[type=file]')].some(x=>x.files?.length))return toast('Termina primero la selección de archivos. La vinculación usa la lista publicada.',false);
+ const btn=document.getElementById('vincularJunin46'),estado=document.getElementById('guardadoFuentesEstado');
+ guardadoFuentesEnCurso=true;versionCargaPortal++;btn.disabled=true;
+ mostrarProgresoFuentes(true,'Revisando JUNIN.CEDIS en el catálogo publicado…');
+ try{
+   const {message,result}=await window.vincularCentroJunin46();
+   estado.textContent=message;toast(message,true);
+   if(result){
+     if(result.estadoFuentes)renderEstadoFuentes(result.estadoFuentes);
+     if(result.ultimoGuardado)mostrarGuardadoFuentes(result.ultimoGuardado);
+     cargarDatos(undefined,undefined,true);
+   }
+ }catch(e){estado.textContent=errorTexto(e);toast(estado.textContent,false);}
+ finally{guardadoFuentesEnCurso=false;btn.disabled=false;mostrarProgresoFuentes(false);actualizarBotonesPublicacionV9();}
 }
 async function guardarInformacionCargada(){
  if(guardadoFuentesEnCurso)return;if(!sesion||sesion.rol!=='ADMINISTRADOR'){toast('Solo el administrador puede guardar las fuentes.',false);return;}
@@ -2748,7 +2770,7 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
   }
 
   function cargarFiltrosResumen(){
-    llenarMulti("sPdvSeleccionados",(resumenBase.filas||[]).map(x=>x.pdv).concat(guias.flatMap(x=>(x.casosResumen||[]).map(c=>c.pdv))),"Todos los PDV",()=>aplicarFiltrosResumen());
+    llenarMulti("sPdvSeleccionados",(resumenBase.filas||[]).map(x=>x.pdv).concat(guias.flatMap(x=>(x.casosResumen||[]).map(c=>c.pdv)),sesion?.cedisJunin46?["JUNIN.CEDIS"]:[]),"Todos los PDV",()=>aplicarFiltrosResumen());
  llenarMulti("sRegion",(resumenBase.filas||[]).map(x=>x.region).concat(guias.flatMap(x=>(x.casosResumen||[]).map(c=>c.region))),"Todas las regiones",cambiarFiltrosResumen);
     llenarMulti("sArea",(resumenBase.filas||[]).map(x=>x.area).concat(guias.flatMap(x=>(x.casosResumen||[]).map(c=>c.area))),"Todas las áreas",cambiarAreasResumen);
     llenarMulti("sAreaEntrega",guias.map(x=>normalizarLocal(x.areaAsignadaEntrega)||"SIN DATO"),"Área asignada · entrega",aplicarFiltrosResumen);
@@ -2807,6 +2829,12 @@ function registrarBorradorRevision(fila,campo,valor){if(sesion?.rol!=="ADMINISTR
         ?filasDePdv.filter(x=>totalPreventivoCriticoV2(x)>0)
         :filasDePdv;
     resumen=recalcularResumenVisible(filasPorPrioridad);
+    const aviso46=document.getElementById("avisoCedis46");
+    const centro46=x=>x.pdv==="JUNIN.CEDIS";
+    aviso46.hidden=!sesion?.cedisJunin46||(pdvsElegidos.size>0&&!pdvsElegidos.has("JUNIN.CEDIS"))||filasPorPrioridad.some(centro46);
+    aviso46.textContent=aviso46.hidden?"":(resumenBase.filas||[]).some(centro46)
+      ?"Tienes acceso a JUNIN.CEDIS. Los filtros ocultan sus casos. Pulsa Limpiar para verlos."
+      :"Tienes acceso a JUNIN.CEDIS. La publicación actual no tiene casos visibles para este centro.";
     if(!conservarSeleccion){filtroResumenActivo=null;actualizarChipResumen();}
     renderResumen();actualizarEstadoFiltrosResumen();filtrar();if(fueraResumenFuente&&!soloCalculo)renderGuiasFueraResumen();
   }
@@ -4217,7 +4245,7 @@ function limpiarFiltros(){document.getElementById("fAviso43").value="";const fil
   function copiarGuia(guia){const texto=String(guia||"").trim();if(!texto){toast("No existe una guía para copiar.",false);return;}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(texto).then(()=>toast("Guía "+texto+" copiada.",true)).catch(()=>copiarGuiaAlternativo(texto));return;}copiarGuiaAlternativo(texto);}
   function copiarGuiaAlternativo(texto){const campo=document.createElement("textarea");campo.value=texto;campo.setAttribute("readonly","");campo.style.position="fixed";campo.style.opacity="0";document.body.appendChild(campo);campo.select();campo.setSelectionRange(0,texto.length);let copiado=false;try{copiado=document.execCommand("copy");}catch(e){copiado=false;}document.body.removeChild(campo);toast(copiado?"Guía "+texto+" copiada.":"No se pudo copiar la guía.",copiado);}
   function salir(){if(guardadoFuentesEnCurso)return toast('Hay una publicación en curso. Finalízala antes de cerrar sesión.',false);const enlaceCentro=document.getElementById("tabCoberturaCentro");if(enlaceCentro)enlaceCentro.hidden=true;const calendario=document.getElementById("calendarioFrame");if(calendario){calendario.src="about:blank";delete calendario.dataset.loaded;}const t=token,clave=claveBorradoresRevision();try{if(clave)sessionStorage.removeItem(clave);}catch(e){}borradoresRevision.clear();borradoresRevisionUsuario="";limpiarSesion();google.script.run.cerrarSesion(t);mostrarLogin();}
-  function limpiarSesion(){versionAvisos43++;mapaAvisos43.clear();document.getElementById("fAviso43").value="";cerrarDetalleSeleccionadoGestion();soloVencenHoyV2=false;actualizarBotonVencenHoyV2();fueraResumenMatrizTrasGuardar=null;invalidarLecturaDescargaPdv();const filtroDescarga=document.getElementById("fDescargaDias");if(filtroDescarga)filtroDescarga.value="";cancelarRegionesFuente();token="";sesion=null;reiniciarGuiasFueraResumen();sessionStorage.removeItem("tokenGuiasSupabaseReplica");limpiarArchivoExcel(true);}
+  function limpiarSesion(){document.getElementById('avisoCedis46').hidden=true;versionAvisos43++;mapaAvisos43.clear();document.getElementById("fAviso43").value="";cerrarDetalleSeleccionadoGestion();soloVencenHoyV2=false;actualizarBotonVencenHoyV2();fueraResumenMatrizTrasGuardar=null;invalidarLecturaDescargaPdv();const filtroDescarga=document.getElementById("fDescargaDias");if(filtroDescarga)filtroDescarga.value="";cancelarRegionesFuente();token="";sesion=null;reiniciarGuiasFueraResumen();sessionStorage.removeItem("tokenGuiasSupabaseReplica");limpiarArchivoExcel(true);}
   function mostrarLoading(si,texto){document.getElementById("loadingText").textContent=texto||"Procesando...";document.getElementById("loading").style.display=si?"flex":"none";}
   function manejarError(e){mostrarLoading(false);const t=errorTexto(e);toast(t,false);if(/sesión|sesion/i.test(t)){limpiarSesion();mostrarLogin();}}
   function toast(texto,ok){const e=document.getElementById("toast");e.textContent=texto;e.className="toast "+(ok?"ok":"bad");e.style.display="block";clearTimeout(e._timer);e._timer=setTimeout(()=>e.style.display="none",4200);}
